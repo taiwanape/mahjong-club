@@ -1,0 +1,5 @@
+.godot/
+build/
+custom/*
+!custom/.gdignore
+.claude/
