@@ -3,6 +3,7 @@ extends RefCounted
 ##
 ## 可換素材(僅桌面版):把檔案放進專案的 custom/(匯出版則為執行檔旁的 custom/):
 ##   manli_0.png ~ manli_2.png   造型(也可 jpg/webp,建議 2:3 直幅)
+##   manli_0_cut.png             去背立繪(牌桌與封面用)
 ##   manli_pon.mp3               配音(mp3/ogg;鍵值見 LINES,另有 hu、zimo)
 ##   manli_win.ogv               勝利影片(Ogg Theora)
 ## 角色代號:manli、ruolan、weian。網頁版與 GitHub 不含 custom/。
@@ -13,6 +14,7 @@ const TITLES := ["", "駐唱歌手 · 32 歲", "會所老闆 · 38 歲", "爵士
 const THRESHOLDS := [0, 3, 8]
 const SAVE := "user://club_save.json"
 const SHEETS := [null, preload("res://art/manli.webp"), preload("res://art/ruolan.webp"), preload("res://art/weian.webp")]
+const CUTS := [null, preload("res://art/manli_cut.webp"), preload("res://art/ruolan_cut.webp"), preload("res://art/weian_cut.webp")]
 const PLAYER := preload("res://art/portraits.webp")
 const OUTFITS := [[], ["酒紅旗袍", "鎏金晚裝", "池畔時光"], ["黑色西裝", "翡翠絲絨", "月夜睡袍"], ["流蘇舞衣", "紫夜禮服", "池畔白衫"]]
 
@@ -117,6 +119,27 @@ static func outfit(seat: int, lv: int) -> Array:
 			var w := t.get_width() / 3.0
 			_cache[key] = [t, Rect2(w * lv + 8, 0, w - 16, t.get_height())]
 	return _cache[key]
+
+
+## 去背立繪 [Texture2D, Rect2]。只換了 outfit 沒換 cut 時仍用內建立繪。
+static func cutout(seat: int, lv: int) -> Array:
+	var key := "c%d%d" % [seat, lv]
+	if not _cache.has(key):
+		var path := _custom("%s_%d_cut" % [IDS[seat], lv], ["png", "webp"])
+		var img: Image = Image.load_from_file(path) if path != "" else null
+		if img and not img.is_empty():
+			img.generate_mipmaps()
+			_cache[key] = [ImageTexture.create_from_image(img), Rect2(Vector2.ZERO, img.get_size())]
+		else:
+			var t: Texture2D = CUTS[seat]
+			var w := t.get_width() / 3.0
+			_cache[key] = [t, Rect2(w * lv + 2, 0, w - 4, t.get_height())]
+	return _cache[key]
+
+
+static func draw_cutout(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := Color.WHITE) -> void:
+	var o := cutout(seat, lv)
+	ci.draw_texture_rect_region(o[0], rect, o[1], mod)
 
 
 static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := Color.WHITE) -> void:

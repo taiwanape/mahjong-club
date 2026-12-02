@@ -12,6 +12,7 @@ const INK := Color("1d1d22")
 
 const Cast := preload("res://scripts/cast.gd")
 
+static var _xf := Transform2D.IDENTITY
 static var _tile_font: Font
 static var _ui_font: Font
 static var _boxes := {}
@@ -57,6 +58,7 @@ static func portrait(ci: CanvasItem, seat: int, rect: Rect2, mod := Color.WHITE)
 
 ## kind < 0 畫牌背。mark: 0 一般、1 高亮、2 變暗
 static func draw(ci: CanvasItem, xf: Transform2D, kind: int, mark := 0) -> void:
+	_xf = xf
 	ci.draw_set_transform_matrix(xf)
 	ci.draw_style_box(box(Color(0, 0, 0, 0.16), 12), Rect2(-1, 5, W + 6, H + 3))
 	ci.draw_style_box(box(Color(0, 0, 0, 0.3), 9), Rect2(1, 4, W + 2, H))
@@ -83,8 +85,33 @@ static func draw(ci: CanvasItem, xf: Transform2D, kind: int, mark := 0) -> void:
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## 只畫牌面(供 3D 圖集)。
+static func face_only(ci: CanvasItem, xf: Transform2D, kind: int) -> void:
+	_xf = xf
+	ci.draw_set_transform_matrix(xf)
+	_face(ci, kind)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func glass(on := false) -> StyleBoxFlat:
+	var key := ["glass", on]
+	if not _boxes.has(key):
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.07, 0.05, 0.11, 0.82)
+		s.set_corner_radius_all(10)
+		s.border_color = Color(1, 0.78, 0.4, 0.75) if on else Color(1, 1, 1, 0.14)
+		s.set_border_width_all(1)
+		s.shadow_color = Color(1, 0.7, 0.25, 0.22) if on else Color(0, 0, 0, 0.4)
+		s.shadow_size = 12 if on else 8
+		_boxes[key] = s
+	return _boxes[key]
+
+
 static func _text(ci: CanvasItem, s: String, y: float, size: int, color: Color, x := 0.0, w := W) -> void:
-	ci.draw_string(tile_font(), Vector2(x, y), s, HORIZONTAL_ALIGNMENT_CENTER, w, size, color)
+	# 以四倍字級繪製再縮小,放大時仍銳利
+	ci.draw_set_transform_matrix(_xf * Transform2D(0, Vector2(0.25, 0.25), 0, Vector2.ZERO))
+	ci.draw_string(tile_font(), Vector2(x, y) * 4, s, HORIZONTAL_ALIGNMENT_CENTER, w * 4, size * 4, color)
+	ci.draw_set_transform_matrix(_xf)
 
 
 static func _face(ci: CanvasItem, kind: int) -> void:

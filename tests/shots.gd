@@ -76,7 +76,7 @@ func run() -> void:
 			while not g.can_discard(h[i]):
 				i -= 1
 			var n: int = g.players[0].discarded.size()
-			await click(Vector2(main.table._tile_x(i, h) + 20, 650))
+			await click(main.table.tile_point(i))
 			print("mouse discard ok=", g.players[0].discarded.size() == n + 1)
 			discards += 1
 		else:
@@ -93,7 +93,7 @@ func run() -> void:
 	cut.seat = 1
 	cut.text = "自摸"
 	main.add_child(cut)
-	await create_timer(0.8).timeout
+	await create_timer(0.9).timeout
 	await shot("7_cutin")
 	cut.queue_free()
 	# 全自動到結算,再續到終局

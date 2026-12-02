@@ -7,7 +7,8 @@ const Table := preload("res://scripts/table.gd")
 const Art := preload("res://scripts/tile_art.gd")
 const Rules := preload("res://scripts/rules.gd")
 const CutIn := preload("res://scripts/cutin.gd")
-const MENU_ART := preload("res://art/club.webp")
+const Cover := preload("res://scripts/cover.gd")
+const ActionButton := preload("res://scripts/action_button.gd")
 const Cast := preload("res://scripts/cast.gd")
 const Stage := preload("res://scripts/stage.gd")
 static var age_ok := false
@@ -49,14 +50,14 @@ func _ready() -> void:
 	table.tile_clicked.connect(func(k: int) -> void: _submit({"a": "discard", "kind": k}))
 
 	actions = HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 10)
+	actions.add_theme_constant_override("separation", 2)
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.position = Vector2(290, 558)
+	actions.position = Vector2(440, 536)
 	actions.size = Vector2(800, 48)
 	add_child(actions)
 
 	top_bar = HBoxContainer.new()
-	top_bar.position = Vector2(920, 20)
+	top_bar.position = Vector2(1018, 14)
 	top_bar.size = Vector2(246, 36)
 	top_bar.alignment = BoxContainer.ALIGNMENT_END
 	add_child(top_bar)
@@ -70,8 +71,8 @@ func _ready() -> void:
 	auto_btn.toggle_mode = true
 	var quit_btn := _button("選單", func() -> void: get_tree().reload_current_scene())
 	for b: Button in [hint, auto_btn, quit_btn]:
-		b.custom_minimum_size = Vector2(72, 34)
-		b.add_theme_font_size_override("font_size", 16)
+		b.custom_minimum_size = Vector2(66, 30)
+		b.add_theme_font_size_override("font_size", 14)
 		top_bar.add_child(b)
 	if age_ok:
 		show_menu()
@@ -123,20 +124,21 @@ func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = Art.ui_font()
 	t.default_font_size = 18
-	var mk := func(c: Color, b: Color) -> StyleBoxFlat:
-		var s: StyleBoxFlat = Art.box(c, 10, b, 2).duplicate()
-		s.content_margin_left = 14
-		s.content_margin_right = 14
+	var mk := func(c: Color, b: Color, glow: Color) -> StyleBoxFlat:
+		var s: StyleBoxFlat = Art.box(c, 8, b, 1).duplicate()
+		s.content_margin_left = 16
+		s.content_margin_right = 16
 		s.content_margin_top = 4
 		s.content_margin_bottom = 4
-		s.border_width_bottom = 5
-		s.shadow_color = Color(0, 0, 0, 0.45)
-		s.shadow_size = 4
-		s.shadow_offset = Vector2(0, 2)
+		s.shadow_color = glow
+		s.shadow_size = 8
 		return s
-	t.set_stylebox("normal", "Button", mk.call(Color("3a1f45"), Color("b08a45")))
-	t.set_stylebox("hover", "Button", mk.call(Color("5a3168"), Color("ffd98a")))
-	t.set_stylebox("pressed", "Button", mk.call(Color("8a5a16"), Color("ffd98a")))
+	t.set_stylebox("normal", "Button", mk.call(Color(0.1, 0.07, 0.15, 0.85), Color(1, 1, 1, 0.16), Color(0, 0, 0, 0.35)))
+	t.set_stylebox("hover", "Button", mk.call(Color(0.2, 0.13, 0.26, 0.95), Color(1, 0.8, 0.45, 0.9), Color(1, 0.7, 0.3, 0.2)))
+	t.set_stylebox("pressed", "Button", mk.call(Color("c99a4e"), Color("ffe7b0"), Color(1, 0.7, 0.3, 0.25)))
+	t.set_color("font_pressed_color", "Button", Color("24120a"))
+	t.set_color("font_hover_pressed_color", "Button", Color("24120a"))
+	t.set_color("font_color", "Button", Color("e8e0f0"))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	return t
 
@@ -163,17 +165,17 @@ func _label(text: String, size_: int, color := Color.WHITE) -> Label:
 func _dialog(dim := 0.55) -> VBoxContainer:
 	_close_overlay()
 	overlay = ColorRect.new()
-	overlay.color = Color(0, 0.04, 0.03, dim)
+	overlay.color = Color(0.02, 0.0, 0.04, dim)
 	overlay.size = Vector2(1280, 720)
 	add_child(overlay)
 	var center := CenterContainer.new()
 	center.size = Vector2(1280, 720)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = Art.box(Color(0.11, 0.05, 0.14, 0.95), 18, Color("d9ae58"), 3).duplicate()
+	var sb: StyleBoxFlat = Art.box(Color(0.065, 0.045, 0.1, 0.94), 16, Color(1, 0.8, 0.45, 0.4), 1).duplicate()
 	sb.shadow_color = Color(0, 0, 0, 0.6)
-	sb.shadow_size = 18
-	sb.set_content_margin_all(26)
+	sb.shadow_size = 30
+	sb.set_content_margin_all(30)
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
 	var v := VBoxContainer.new()
@@ -220,81 +222,45 @@ func show_menu() -> void:
 	if backdrop:
 		backdrop.queue_free()
 	_make_backdrop()
-	var v := _dialog(0.0)
-	v.custom_minimum_size = Vector2(440, 0)
-	overlay.get_child(0).position.x = 330
-	var strip := TileStrip.new()
-	strip.kinds = [27, 28, 29, 30, 31, 32, 33]
-	strip.scale_ = 0.8
-	var cc := CenterContainer.new()
-	cc.add_child(strip)
-	v.add_child(cc)
-	var title := _label("夜上海麻將會所", 50, Color("ffdf8f"))
-	title.add_theme_font_override("font", Art.tile_font())
-	title.add_theme_color_override("font_outline_color", Color("6b1410"))
-	title.add_theme_constant_override("outline_size", 14)
-	v.add_child(title)
-	v.add_child(_label("十六張 · 底 %d / 台 %d" % [Game.BASE, Game.PER_TAI], 18, Color("cdb6d8")))
+	_close_overlay()
+	overlay = Control.new()
+	overlay.size = Vector2(1280, 720)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	var v := VBoxContainer.new()
+	v.position = Vector2(824, 330)
+	v.custom_minimum_size = Vector2(336, 0)
+	v.add_theme_constant_override("separation", 14)
+	overlay.add_child(v)
+	var start := _button("開始對局", start_game)
+	_make_hot(start)
+	start.custom_minimum_size.y = 66
+	start.add_theme_font_override("font", Art.tile_font())
+	start.add_theme_font_size_override("font_size", 30)
+	v.add_child(start)
+	for e: Array in [["圖鑑與好感度", _show_gallery], ["對局設定", _show_settings]]:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size.y = 52
+		b.add_theme_font_size_override("font_size", 19)
+		v.add_child(b)
+	v.add_child(_label("十六張 · 底 %d / 台 %d · 手機請橫放" % [Game.BASE, Game.PER_TAI], 14, Color("a99fbd")))
+
+
+func _show_settings() -> void:
+	var v := _dialog(0.6)
+	v.custom_minimum_size.x = 480
+	v.add_child(_label("對局設定", 30, Color("f6d694")))
 	v.add_child(_choice("長度", ["一圈", "一將(四圈)"], 0 if rounds == 1 else 1, func(i: int) -> void: rounds = 1 if i == 0 else 4))
 	v.add_child(_choice("電腦", ["輕鬆", "標準"], ai.level, func(i: int) -> void: ai.level = i))
 	v.add_child(_choice("速度", ["慢", "普通", "快"], speed, func(i: int) -> void: speed = i))
 	v.add_child(_choice("出牌", ["點一下", "點兩下"], 1 if table.two_tap else 0, func(i: int) -> void: table.two_tap = i == 1))
 	v.add_child(_choice("音效", ["關", "開"], 1 if sound else 0, func(i: int) -> void: sound = i == 1))
-	var start := _button("開始遊戲", start_game)
-	_make_hot(start)
-	start.custom_minimum_size.y = 56
-	start.add_theme_font_size_override("font_size", 24)
-	v.add_child(start)
-	v.add_child(_button("圖鑑 · 好感度", _show_gallery))
-	v.add_child(_label("點手牌出牌,空白鍵 = 過;手機請橫放", 15, Color("cdb6d8")))
+	v.add_child(_button("完成", show_menu))
 
 
-## 主視覺、燈籠光暈與飄浮光點。
 func _make_backdrop() -> void:
-	backdrop = TextureRect.new()
-	backdrop.texture = MENU_ART
-	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.size = Vector2(1280, 720)
+	backdrop = Cover.new()
 	add_child(backdrop)
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color(1, 0.6, 0.2, 0.5), Color(1, 0.4, 0.1, 0)])
-	var glow := GradientTexture2D.new()
-	glow.gradient = grad
-	glow.fill = GradientTexture2D.FILL_RADIAL
-	glow.fill_from = Vector2(0.5, 0.5)
-	glow.fill_to = Vector2(1, 0.5)
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	for l: Array in [[Vector2(405, 70), 4.0]]:
-		var s := Sprite2D.new()
-		s.texture = glow
-		s.material = add
-		s.position = l[0]
-		s.scale = Vector2.ONE * l[1] * 1.3
-		backdrop.add_child(s)
-		var tw := s.create_tween().set_loops()
-		tw.tween_property(s, "modulate:a", 0.45, randf_range(1.2, 2.0)).set_trans(Tween.TRANS_SINE)
-		tw.tween_property(s, "modulate:a", 1.0, randf_range(1.2, 2.0)).set_trans(Tween.TRANS_SINE)
-	var dot := CPUParticles2D.new()
-	dot.texture = glow
-	dot.material = add
-	dot.amount = 36
-	dot.lifetime = 9
-	dot.preprocess = 9
-	dot.position = Vector2(500, 560)
-	dot.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	dot.emission_rect_extents = Vector2(520, 180)
-	dot.gravity = Vector2(0, -6)
-	dot.initial_velocity_min = 6
-	dot.initial_velocity_max = 22
-	dot.spread = 180
-	dot.scale_amount_min = 0.08
-	dot.scale_amount_max = 0.2
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0, 0.3, 0.7, 1])
-	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 0.8), Color(1, 1, 0.8), Color(1, 1, 1, 0)])
-	dot.color_ramp = fade
-	backdrop.add_child(dot)
 
 
 func _show_gallery() -> void:
@@ -387,7 +353,7 @@ func _wait(t: float) -> void:
 
 func run_game() -> void:
 	while not g.game_over:
-		table.refresh()
+		table.reset()
 		_play(_chime)
 		table.say(g.dealer, "起莊" if g.streak == 0 else "連莊")
 		_speak(randi_range(1, 3), "start")
@@ -532,11 +498,10 @@ func _human_claim(o: Dictionary) -> Dictionary:
 	return act
 
 
-func _add_action(text: String, act: Dictionary, hot := false) -> void:
-	var b := _button(text, _submit.bind(act))
-	b.add_theme_font_size_override("font_size", 22)
-	if hot:
-		_make_hot(b)
+func _add_action(text: String, act: Dictionary, _hot := false) -> void:
+	var tone: Color = {"吃": Color("3fcf8e"), "碰": Color("4aa3ff"), "槓": Color("b878ff"), "過": Color("9a94aa")}.get(text[0], Color("ff5a4a"))
+	var b := ActionButton.new(text, tone)
+	b.pressed.connect(_submit.bind(act))
 	actions.add_child(b)
 
 
@@ -544,7 +509,9 @@ func _make_hot(b: Button) -> void:
 	for e: Array in [["normal", Color("b8231f")], ["hover", Color("d8382c")]]:
 		var s: StyleBoxFlat = theme.get_stylebox(e[0], "Button").duplicate()
 		s.bg_color = e[1]
-		s.border_color = Color("f0c060")
+		s.border_color = Color("ffcf80")
+		s.shadow_color = Color(0.9, 0.2, 0.15, 0.35)
+		s.shadow_size = 14
 		b.add_theme_stylebox_override(e[0], s)
 
 
@@ -573,9 +540,16 @@ func _show_result() -> void:
 		v.add_child(_label("牌已摸完,莊家連莊", 18, Color("cdb6d8")))
 	else:
 		var how := "自摸" if r.loser < 0 else "胡 %s 打出的 %s" % [Table.NAMES[r.loser], Rules.tile_name(r.kind)]
+		if r.winner > 0:
+			var fig := Figure.new()
+			fig.seat = r.winner
+			overlay.add_child(fig)
+			overlay.move_child(fig, 0)
+			overlay.get_child(1).position.x = 150
 		var head := HBoxContainer.new()
 		head.add_theme_constant_override("separation", 20)
-		head.add_child(Face.new(r.winner, 92))
+		if r.winner == 0:
+			head.add_child(Face.new(0, 72))
 		head.add_child(_label("%s %s" % [Table.NAMES[r.winner], how], 32, Color("f1dca6")))
 		v.add_child(_centered(head))
 		var p: Dictionary = g.players[r.winner]
@@ -619,6 +593,7 @@ func _show_result() -> void:
 		scores.add_child(box)
 	v.add_child(_centered(scores))
 	var b := _button("繼續", _submit.bind({"a": "next"}))
+	_make_hot(b)
 	v.add_child(b)
 	waiting = true
 	if auto_btn.button_pressed:
@@ -659,6 +634,13 @@ func _show_final() -> void:
 				best = s
 		v.add_child(_label("%s:%s" % [Cast.NAMES[best], Cast.LINES[Cast.IDS[best]].ending], 18, Color("ff9ec0")))
 	v.add_child(_button("回主選單", func() -> void: get_tree().reload_current_scene()))
+
+
+class Figure extends Control:
+	var seat := 1
+
+	func _draw() -> void:
+		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(-30, 40, 440, 880))
 
 
 class Face extends Control:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://deonyqdujbioq"
-path="res://.godot/imported/table.webp-54346fc11540482837f445291679c2a6.ctex"
+uid="uid://d2hp3nrxdoil5"
+path="res://.godot/imported/weian_cut.webp-2f5419d18efe394a6ae1e8a9c7adc06a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/table.webp"
-dest_files=["res://.godot/imported/table.webp-54346fc11540482837f445291679c2a6.ctex"]
+source_file="res://art/weian_cut.webp"
+dest_files=["res://.godot/imported/weian_cut.webp-2f5419d18efe394a6ae1e8a9c7adc06a.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
