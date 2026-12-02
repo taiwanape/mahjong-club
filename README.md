@@ -8,4 +8,4 @@
 - 胡牌增加好感度(放槍者 +2、自摸各 +1;該局用過自動代打不計),3 / 8 分解鎖造型。
 - 可換素材(僅桌面版):檔案放 `custom/`,命名見 `scripts/cast.gd` 檔頭;不會上傳或匯出。
 - 測試:`godot --headless --path . -s res://tests/run_tests.gd`、`res://tests/cast_test.gd`
-- 更新網頁版:`godot --headless --path . --export-release Web docs/index.html`
+- 更新網頁版:`GODOT=godot sh tools/build_web.sh`
