@@ -37,6 +37,11 @@ var _people := []
 var _fly := {}
 var _tenpai := []
 var _time := 0.0
+var _state := []         # 上次擺放時的狀態;沒變就不重算
+var _moving := {}
+var _hint_key := []
+var _hint_waits := []
+var _hint_left := []
 
 
 func _ready() -> void:
@@ -310,6 +315,7 @@ func _sync(snap := false) -> void:
 			_tiles[key].node.visible = false
 			_pool.append(_tiles[key].node)
 			_tiles.erase(key)
+			_moving.erase(key)
 	for key: String in want:
 		var w: Array = want[key]
 		if not _tiles.has(key):
@@ -330,7 +336,9 @@ func _sync(snap := false) -> void:
 			n.transform = from
 			_tiles[key] = {"node": n, "target": w[1], "kind": -99}
 		var t: Dictionary = _tiles[key]
-		t.target = w[1]
+		if t.target != w[1] or n_new(t):
+			t.target = w[1]
+			_moving[key] = true
 		if t.kind != w[0]:
 			t.kind = w[0]
 			t.node.mesh = Tile.mesh(w[0])
@@ -340,6 +348,10 @@ func _sync(snap := false) -> void:
 		var key := "r%d_%d" % [g.claim_from, g.players[g.claim_from].river.size() - 1]
 		if _tiles.has(key):
 			_marker.set_meta("at", _tiles[key].target.origin)
+
+
+func n_new(t: Dictionary) -> bool:
+	return t.kind == -99
 
 
 func fly(seat: int, kind: int) -> void:
@@ -357,6 +369,7 @@ func refresh() -> void:
 	if g and g.players[0].hand.size() % 3 == 1:
 		_tenpai = Rules.waits(Rules.to_counts(g.players[0].hand), g.need(0))
 	_update_people()
+	_hint_key = []
 	_sync()
 	_console.queue_redraw()
 	_console_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -369,6 +382,7 @@ func reset() -> void:
 		t.node.visible = false
 		_pool.append(t.node)
 	_tiles = {}
+	_moving = {}
 	refresh()
 
 
@@ -385,6 +399,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	if not bubbles.is_empty() or not lines.is_empty():
+		queue_redraw()
 	for d: Dictionary in [bubbles, lines]:
 		for s: int in d.keys():
 			d[s][1] -= delta
@@ -393,12 +409,20 @@ func _process(delta: float) -> void:
 			if d[s][1] <= 0:
 				d.erase(s)
 	if g:
-		_sync()
+		var now := [hover, selected, interactive, suggested, g.phase, g.current, g.drawn]
+		if now != _state:
+			_state = now
+			_sync()
+			queue_redraw()
 		var k := 1.0 - exp(-delta * 14.0)
-		for t: Dictionary in _tiles.values():
+		for key: String in _moving.keys():
+			var t: Dictionary = _tiles[key]
 			var n: MeshInstance3D = t.node
-			if n.transform != t.target:
-				n.transform = n.transform.interpolate_with(t.target, k) if not n.transform.is_equal_approx(t.target) else t.target
+			if n.transform.origin.distance_squared_to(t.target.origin) < 0.00002 and n.transform.basis.is_equal_approx(t.target.basis):
+				n.transform = t.target
+				_moving.erase(key)
+			else:
+				n.transform = n.transform.interpolate_with(t.target, k)
 		for s in range(1, 4):
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 			var p: Array = _people[s - 1]
@@ -407,7 +431,6 @@ func _process(delta: float) -> void:
 			p[0].scale = Vector3.ONE * (1.0 + sin(_time * 1.3 + s * 2.1) * 0.006)
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 1.25 + sin(_time * 5) * 0.14, 0)
-	queue_redraw()
 
 
 # ------------------------------------------------------------ 輸入
@@ -511,18 +534,23 @@ func _draw_plate(s: int) -> void:
 
 
 func _draw_hints() -> void:
-	var waits := _tenpai
-	if interactive and hover >= 0 and hover < display_hand().size():
-		var c := Rules.to_counts(g.players[0].hand)
-		c[display_hand()[hover]] -= 1
-		waits = Rules.waits(c, g.need(0))
+	var key := [hover if interactive else -1, g.players[0].hand.hash(), g.wall.size(), g.claim_tile, g.current]
+	if key != _hint_key:
+		_hint_key = key
+		_hint_waits = _tenpai
+		if interactive and hover >= 0 and hover < display_hand().size():
+			var c := Rules.to_counts(g.players[0].hand)
+			c[display_hand()[hover]] -= 1
+			_hint_waits = Rules.waits(c, g.need(0))
+		_hint_left = AI.unseen(g, 0)
+	var waits := _hint_waits
 	if waits.is_empty():
 		return
 	var shown := mini(waits.size(), 9)
 	var r := Rect2(224, 548, 52 + shown * 46, 62)
 	draw_style_box(Art.glass(true), r)
 	draw_string(Art.tile_font(), r.position + Vector2(12, 40), "聽", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, GOLD)
-	var left := AI.unseen(g, 0)
+	var left := _hint_left
 	for i in shown:
 		var x := r.position.x + 48 + i * 46
 		Art.draw(self, Transform2D(0, Vector2(0.46, 0.46), 0, Vector2(x, r.position.y + 5)), waits[i])
