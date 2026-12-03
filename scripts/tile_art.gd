@@ -12,6 +12,9 @@ const INK := Color("1d1d22")
 
 const Cast := preload("res://scripts/cast.gd")
 
+const PARTS := preload("res://art/tiles.webp")
+const CELL := 192.0
+
 static var _xf := Transform2D.IDENTITY
 static var _tile_font: Font
 static var _ui_font: Font
@@ -123,27 +126,33 @@ static func _face(ci: CanvasItem, kind: int) -> void:
 	elif kind < 27:
 		_sou(ci, kind - 17)
 	elif kind == 33:
-		ci.draw_rect(Rect2(11, 12, 38, 52), BLUE, false, 4)
-		ci.draw_rect(Rect2(17, 18, 26, 40), BLUE, false, 1.5)
+		_part(ci, 5, Vector2(30, 38), 58)
 	elif kind < 34:
 		var color: Color = RED if kind == 31 else (GREEN if kind == 32 else INK)
 		_text(ci, Rules.HONORS[kind - 27], 56, 50, color)
 	else:
 		var i := kind - 34
-		var petal: Color = [Color("e06a9a"), Color("d8453a"), Color("e0a020"), Color("5a86d0")][i % 4]
-		var c := Vector2(40, 54)
-		for n in 5:
-			ci.draw_circle(c + Vector2.from_angle(n * TAU / 5 - PI / 2) * 8, 6, petal, true, -1, true)
-		ci.draw_circle(c, 4, Color("fff2b0"), true, -1, true)
-		ci.draw_line(Vector2(12, 68), Vector2(32, 58), GREEN, 3, true)
-		_text(ci, Rules.FLOWERS[i], 36, 34, RED if i < 4 else GREEN)
-		_text(ci, str(i % 4 + 1), 17, 15, BLUE, 42, 14)
+		_part(ci, 9 + i, Vector2(30, 47), 50)
+		_text(ci, Rules.FLOWERS[i], 22, 20, RED if i < 4 else GREEN, 4, 22)
+		_text(ci, str(i % 4 + 1), 20, 15, BLUE, 42, 14)
+
+
+## 畫美術零件,s 為長邊。
+static func _part(ci: CanvasItem, n: int, c: Vector2, s: float, tilt := 0.0, wide := 1.0) -> void:
+	var z := s * CELL / (CELL - 8)
+	ci.draw_set_transform_matrix(_xf * Transform2D(tilt, Vector2(wide, 1), 0, c))
+	ci.draw_texture_rect_region(PARTS, Rect2(-z / 2, -z / 2, z, z), Rect2(n % 6 * CELL, n / 6 * CELL, CELL, CELL))
+	ci.draw_set_transform_matrix(_xf)
+
+
+static func _color_index(color: Color, blue_first: bool) -> int:
+	if color == RED:
+		return 2
+	return 0 if (color == BLUE) == blue_first else 1
 
 
 static func _dot(ci: CanvasItem, p: Vector2, r: float, color: Color) -> void:
-	ci.draw_circle(p, r, color, true, -1, true)
-	ci.draw_circle(p, r * 0.68, Color("fcf8ea"), true, -1, true)
-	ci.draw_circle(p, r * 0.46, color, true, -1, true)
+	_part(ci, _color_index(color, true), p, r * 2.16)
 
 
 static func _pin(ci: CanvasItem, n: int) -> void:
@@ -151,13 +160,7 @@ static func _pin(ci: CanvasItem, n: int) -> void:
 	var r := 43.0
 	match n:
 		1:
-			var c := Vector2(30, 38)
-			ci.draw_circle(c, 23, GREEN, true, -1, true)
-			ci.draw_circle(c, 19, Color("fcf8ea"), true, -1, true)
-			for i in 10:
-				ci.draw_circle(c + Vector2.from_angle(i * TAU / 10) * 14, 3.6, GREEN, true, -1, true)
-			ci.draw_circle(c, 8, RED, true, -1, true)
-			ci.draw_circle(c, 3, Color("fcf8ea"), true, -1, true)
+			_part(ci, 3, Vector2(30, 38), 52)
 		2:
 			_dot(ci, Vector2(30, 21), 12, GREEN)
 			_dot(ci, Vector2(30, 55), 12, BLUE)
@@ -189,32 +192,13 @@ static func _pin(ci: CanvasItem, n: int) -> void:
 
 
 static func _stick(ci: CanvasItem, x: float, y: float, h: float, color: Color, tilt := 0.0) -> void:
-	var d := Vector2(tilt, h / 2)
-	var c := Vector2(x, y)
-	ci.draw_line(c - d, c + d, color, 6, true)
-	for k: float in [-1.0, 0.0, 1.0]:
-		ci.draw_circle(c + d * k, 4.2, color, true, -1, true)
-	ci.draw_line(c - d * 0.75, c - d * 0.25, Color("fcf8ea"), 1.6, true)
-	ci.draw_line(c + d * 0.25, c + d * 0.75, Color("fcf8ea"), 1.6, true)
+	_part(ci, 6 + _color_index(color, false), Vector2(x, y), h + 4, -tilt / 11.0, 1.2)
 
 
 static func _sou(ci: CanvasItem, n: int) -> void:
 	match n:
 		1:
-			# 么雞
-			for i in 5:
-				var a := -0.5 + i * 0.33
-				var tip := Vector2(24, 44) + Vector2.from_angle(PI / 2 + a) * 26
-				ci.draw_line(Vector2(26, 42), tip, GREEN, 4, true)
-				ci.draw_circle(tip, 4, BLUE if i % 2 == 0 else RED, true, -1, true)
-			ci.draw_circle(Vector2(30, 37), 13, GREEN, true, -1, true)
-			ci.draw_circle(Vector2(27, 39), 7.5, RED, true, -1, true)
-			ci.draw_line(Vector2(36, 30), Vector2(40, 18), GREEN, 8, true)
-			ci.draw_circle(Vector2(40, 16), 7.5, GREEN, true, -1, true)
-			ci.draw_circle(Vector2(42, 15), 2.4, Color.WHITE, true, -1, true)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(47, 13), Vector2(55, 17), Vector2(46, 20)]), Color("e0a020"))
-			ci.draw_line(Vector2(38, 9), Vector2(35, 4), RED, 3, true)
-			ci.draw_line(Vector2(41, 9), Vector2(41, 3), RED, 3, true)
+			_part(ci, 4, Vector2(30, 38), 64)
 		2:
 			_stick(ci, 30, 22, 22, GREEN)
 			_stick(ci, 30, 56, 22, BLUE)

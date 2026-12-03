@@ -91,7 +91,7 @@ func _build_world() -> void:
 	cam.fov = FOV
 	cam.far = 200
 	world.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 20.5, 26), Vector3(0, 0, 1.1))
+	cam.look_at_from_position(Vector3(0, 17.8, 28), Vector3(0, 0, -0.75))
 	cam.make_current()
 
 	var sun := DirectionalLight3D.new()
@@ -133,7 +133,9 @@ func _build_world() -> void:
 	_box(Vector3(6.3, 0.3, 6.3), Vector3(0, 0.1, 0), gold)
 	_box(Vector3(6.1, 0.36, 6.1), Vector3(0, 0.11, 0), lacquer)
 	_console_vp = SubViewport.new()
-	_console_vp.size = Vector2i(768, 768)
+	_console_vp.size = Vector2i(400, 400)
+	_console_vp.size_2d_override = Vector2i(768, 768)
+	_console_vp.size_2d_override_stretch = true
 	_console_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_console = Control.new()
 	_console.size = Vector2(768, 768)
@@ -205,7 +207,7 @@ void fragment() {
 	ALBEDO = c.rgb * lit;
 	ALPHA = c.a * smoothstep(1.0, 0.8, UV.y);
 }"
-	for r: Rect2 in [Rect2(974, 48, 290, 580), Rect2(525, 6, 230, 460), Rect2(16, 48, 290, 580)]:
+	for r: Rect2 in [Rect2(974, 48, 290, 580), Rect2(520, -2, 244, 488), Rect2(16, 48, 290, 580)]:
 		var m := ShaderMaterial.new()
 		m.shader = ps
 		_people.append([_screen_quad(r, 90, m), m, 0.75])

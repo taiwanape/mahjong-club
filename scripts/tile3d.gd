@@ -6,7 +6,7 @@ const W := 1.0
 const H := 1.32
 const D := 0.8
 const R := 0.11
-const CELL := Vector2(150, 190)
+const CELL := Vector2(300, 380)
 
 const SHADER := "
 shader_type spatial;
@@ -62,6 +62,7 @@ static func build_atlas(host: Node) -> void:
 	vp.size = Vector2i(CELL * Vector2(8, 6))
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var p := AtlasPainter.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	vp.add_child(p)
 	host.add_child(vp)
 	for i in 3:
@@ -119,4 +120,4 @@ class AtlasPainter extends Control:
 		for k in 42:
 			var at := Vector2(k % 8, k / 8) * CELL
 			# 牌面 60x76 置中放大
-			Art.face_only(self, Transform2D(0, Vector2(2.2, 2.2), 0, at + (CELL - Vector2(60, 76) * 2.2) / 2), k)
+			Art.face_only(self, Transform2D(0, Vector2(4.7, 4.7), 0, at + (CELL - Vector2(60, 76) * 4.7) / 2), k)
