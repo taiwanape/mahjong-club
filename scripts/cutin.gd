@@ -72,8 +72,8 @@ func _draw() -> void:
 		Art.portrait(self, seat, r, Color(1, 1, 1, a))
 	else:
 		var hh := 1080.0
-		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(sx + 14, 12, hh / 2, hh), Color(0, 0, 0, 0.45 * a))
-		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(sx, 0, hh / 2, hh), Color(1, 1, 1, a))
+		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(sx - 66, 252, hh * 0.72, 0), Color(0, 0, 0, 0.45 * a))
+		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(sx - 80, 240, hh * 0.72, 0), Color(1, 1, 1, a))
 	# 大字
 	var q := clampf((_t - 0.18) / 0.2, 0, 1)
 	var pop := 1.0 + 1.4 * pow(1.0 - q, 3)

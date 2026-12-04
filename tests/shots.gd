@@ -52,11 +52,11 @@ func run() -> void:
 		await process_frame
 	await shot("1_menu")
 	var C: GDScript = load("res://scripts/cast.gd")
-	C.affection = {"manli": 4, "ruolan": 0, "weian": 9}
+	C.affection = {"mingzhu": 4, "yunfei": 0, "chenglan": 9}
 	main._show_gallery()
 	await process_frame
 	await shot("8_gallery")
-	main._show_outfit(3, 2, main.show_menu, "解鎖新造型")
+	main._show_outfit(3, 1, main.show_menu, "解鎖新造型")
 	await process_frame
 	await shot("9_unlock")
 	main.speed = 2

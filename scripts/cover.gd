@@ -1,10 +1,10 @@
 extends Control
-## 主選單封面:會所背景、三位角色同台、視差與光點。
+## 主選單封面:頂樓泳池實景、三位角色坐在桌邊、輕微視差與水面光點。
 
 const Art := preload("res://scripts/tile_art.gd")
 const Cast := preload("res://scripts/cast.gd")
-const LOGO := preload("res://art/logo.webp")
-const BG := preload("res://art/lounge.webp")
+const BG := preload("res://art/rooftop/terrace.webp")
+const Table := preload("res://scripts/table.gd")
 
 var _t := 0.0
 var _m := Vector2.ZERO
@@ -13,8 +13,8 @@ var _dots := []
 
 func _ready() -> void:
 	size = Vector2(1280, 720)
-	for i in 60:
-		_dots.append([Vector2(randf() * 1280, randf() * 720), randf_range(0.8, 2.6), randf_range(6, 22), randf() * TAU])
+	for i in 40:
+		_dots.append([Vector2(randf() * 1280, randf() * 720), randf_range(0.8, 2.4), randf_range(4, 14), randf() * TAU])
 
 
 func _process(d: float) -> void:
@@ -24,26 +24,30 @@ func _process(d: float) -> void:
 
 
 func _draw() -> void:
-	draw_texture_rect(BG, Rect2(Vector2(-30, -20) - _m * 14, Vector2(1340, 760)), false, Color(0.5, 0.46, 0.54))
-	draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.01, 0.08, 0.35))
-	for e: Array in [[1, Vector2(30, 92), 0.82, 26.0], [3, Vector2(470, 92), 0.82, 26.0], [2, Vector2(235, 36), 1.0, 44.0]]:
-		var s: int = e[0]
-		var h: float = 720.0 * e[2] + 40
-		var p: Vector2 = e[1] - _m * e[3] + Vector2(0, sin(_t * 1.1 + s) * 2)
-		Cast.draw_cutout(self, s, Cast.level(s), Rect2(p, Vector2(h / 2, h)), Color.WHITE if s == 2 else Color(0.8, 0.76, 0.84))
+	draw_texture_rect(BG, Rect2(Vector2(-24, -14) - _m * 18, Vector2(1328, 748)), false, Color(0.82, 0.78, 0.74))
+	# 三位角色坐在桌邊,位置與牌桌相同;對家下半身藏在桌後
+	for s in [2, 3, 1]:
+		var b: Rect2 = Table.BOXES[s]
+		var box := Rect2(b.position * Vector2(1280, 720), b.size * Vector2(1280, 720))
+		var r := Rect2(box.position - _m * 18 + Vector2(0, sin(_t * 1.1 + s) * 2), box.size)
+		var o := Cast.cutout(s, 0)
+		var src: Rect2 = o[1]
+		var cut := 1.0 if s != 2 else clampf((0.516 * 720 - r.position.y) / r.size.y, 0, 1)
+		draw_texture_rect_region(o[0], Rect2(r.position, Vector2(r.size.x, r.size.y * cut)), Rect2(src.position, Vector2(src.size.x, src.size.y * cut)))
 	# 右側暗幕與底部漸層
-	draw_polygon(PackedVector2Array([Vector2(640, 0), Vector2(1000, 0), Vector2(1000, 720), Vector2(640, 720)]), PackedColorArray([Color(0.04, 0.01, 0.06, 0), Color(0.04, 0.01, 0.06, 0.88), Color(0.04, 0.01, 0.06, 0.88), Color(0.04, 0.01, 0.06, 0)]))
-	draw_rect(Rect2(1000, 0, 280, 720), Color(0.04, 0.01, 0.06, 0.88))
-	draw_polygon(PackedVector2Array([Vector2(0, 480), Vector2(1280, 480), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0.03, 0, 0.05, 0.9), Color(0.03, 0, 0.05, 0.9)]))
+	var night := Color(0.04, 0.09, 0.1)
+	draw_polygon(PackedVector2Array([Vector2(700, 0), Vector2(1000, 0), Vector2(1000, 720), Vector2(700, 720)]), PackedColorArray([Color(night, 0), Color(night, 0.9), Color(night, 0.9), Color(night, 0)]))
+	draw_rect(Rect2(1000, 0, 280, 720), Color(night, 0.9))
+	draw_polygon(PackedVector2Array([Vector2(0, 520), Vector2(1280, 520), Vector2(1280, 720), Vector2(0, 720)]), PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(night, 0.85), Color(night, 0.85)]))
 	for e: Array in _dots:
 		var y := fposmod(e[0].y - _t * e[2], 720.0)
-		var a := 0.25 + 0.25 * sin(_t * 2 + e[3])
-		draw_circle(Vector2(e[0].x + sin(_t * 0.6 + e[3]) * 14, y), e[1], Color(1, 0.8, 0.45, a), true, -1, true)
+		var a := 0.2 + 0.2 * sin(_t * 2 + e[3])
+		draw_circle(Vector2(e[0].x + sin(_t * 0.6 + e[3]) * 14, y), e[1], Color(1, 0.92, 0.7, a), true, -1, true)
 	# 標題
 	var f := Art.tile_font()
 	var x := 820.0
-	draw_texture_rect(LOGO, Rect2(988 - 290, 40, 580, 193), false, Color(1, 1, 1, 0.9 + 0.1 * sin(_t * 1.6)))
-	draw_string_outline(f, Vector2(x + 27, 195), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, 22, Color(0.9, 0.55, 0.2, 0.14))
-	draw_string(f, Vector2(x + 29, 198), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, Color(0.2, 0.05, 0.05))
-	draw_string(f, Vector2(x + 27, 195), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, Color("f6d694"))
-	draw_string(Art.ui_font(), Vector2(x + 2, 268), "麻 將 會 所", HORIZONTAL_ALIGNMENT_CENTER, 332, 24, Color("e9dcf2"))
+	draw_style_box(Art.card(Color("0a181bd9"), Color("e8bb79"), 14), Rect2(x + 126, 52, 80, 80))
+	draw_string(f, Vector2(x + 126, 112), "雀", HORIZONTAL_ALIGNMENT_CENTER, 80, 54, Art.UI_GOLD)
+	draw_string_outline(f, Vector2(x, 222), "夜雀麻將", HORIZONTAL_ALIGNMENT_CENTER, 332, 78, 14, Color(0, 0, 0, 0.5))
+	draw_string(f, Vector2(x, 222), "夜雀麻將", HORIZONTAL_ALIGNMENT_CENTER, 332, 78, Color("fff1d4"))
+	draw_string(Art.ui_font(), Vector2(x, 266), "頂 樓 泳 池  ·  台 灣 十 六 張", HORIZONTAL_ALIGNMENT_CENTER, 332, 20, Art.UI_DIM)

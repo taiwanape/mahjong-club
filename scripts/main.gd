@@ -276,7 +276,7 @@ func _show_gallery() -> void:
 		var a: int = Cast.affection[Cast.IDS[s]]
 		info.add_child(_label("好感度 %d" % a, 18))
 		row.add_child(info)
-		for lv in 3:
+		for lv in Cast.OUTFITS[s].size():
 			var st := Stage.new(s, lv, Vector2(130, 180))
 			st.locked = lv > Cast.level(s)
 			st.caption = "好感 %d 解鎖" % Cast.THRESHOLDS[lv] if st.locked else Cast.OUTFITS[s][lv]
@@ -416,7 +416,7 @@ func _do_turn() -> void:
 	if p == 0 and not auto_btn.button_pressed:
 		act = await _human_turn()
 	else:
-		await _wait(0.6)
+		await _wait(0.25)
 		act = ai.choose_turn(g, p)
 	match act.a:
 		"win":
@@ -426,7 +426,9 @@ func _do_turn() -> void:
 			_speak(p, "kong")
 			g.self_kong(act.opt)
 		_:
-			table.fly(p, act.kind)
+			var hold := table.fly(p, act.kind)
+			if hold > 0:
+				await _wait(hold)
 			g.discard(act.kind)
 			_play(_click)
 	table.refresh()
@@ -644,7 +646,7 @@ class Figure extends Control:
 	var seat := 1
 
 	func _draw() -> void:
-		Cast.draw_cutout(self, seat, Cast.level(seat), Rect2(-30, 40, 440, 880))
+		Cast.draw_cutout(self, seat, 0, Rect2(-90, 220, 560, 0))
 
 
 class Face extends Control:

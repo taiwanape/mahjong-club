@@ -2,50 +2,51 @@ extends RefCounted
 ## 角色資料、好感度存檔、素材載入。
 ##
 ## 可換素材(僅桌面版):把檔案放進專案的 custom/(匯出版則為執行檔旁的 custom/):
-##   manli_0.png ~ manli_2.png   造型(也可 jpg/webp,建議 2:3 直幅)
-##   manli_0_cut.png             去背立繪(牌桌與封面用)
-##   manli_pon.mp3               配音(mp3/ogg;鍵值見 LINES,另有 hu、zimo)
-##   manli_win.ogv               勝利影片(Ogg Theora)
-## 角色代號:manli、ruolan、weian。網頁版與 GitHub 不含 custom/。
+##   mingzhu_0.png、mingzhu_1.png  造型(也可 jpg/webp,建議 2:3 直幅)
+##   mingzhu_0_cut.png             去背立繪(封面與特寫用)
+##   mingzhu_pon.mp3               配音(mp3/ogg;鍵值見 LINES,另有 hu、zimo)
+##   mingzhu_win.ogv               勝利影片(Ogg Theora)
+## 角色代號:mingzhu、yunfei、chenglan。網頁版與 GitHub 不含 custom/。
+## 角色與牌桌素材來自夜雀麻將(Codex)的頂樓泳池場景。
 
-const IDS := ["", "manli", "ruolan", "weian"]
-const NAMES := ["你", "曼麗", "若蘭", "薇安"]
-const TITLES := ["", "駐唱歌手 · 32 歲", "會所老闆 · 38 歲", "爵士舞者 · 34 歲"]
-const THRESHOLDS := [0, 3, 8]
-const SAVE := "user://club_save.json"
-const SHEETS := [null, preload("res://art/manli.webp"), preload("res://art/ruolan.webp"), preload("res://art/weian.webp")]
-const CUTS := [null, preload("res://art/manli_cut.webp"), preload("res://art/ruolan_cut.webp"), preload("res://art/weian_cut.webp")]
-const FACES := [null, preload("res://art/manli_face.webp"), preload("res://art/ruolan_face.webp"), preload("res://art/weian_face.webp")]
-const SEAT_ART := [null, preload("res://art/manli_seat.webp"), preload("res://art/ruolan_seat.webp"), preload("res://art/weian_seat.webp")]
+const IDS := ["", "mingzhu", "yunfei", "chenglan"]
+const NAMES := ["你", "明珠", "雲霏", "澄藍"]
+const TITLES := ["", "度假村經理", "建築攝影師", "泳池教練"]
+const THRESHOLDS := [0, 4]
+const SAVE := "user://rooftop_save.json"
+const SHEETS := [null, preload("res://art/mingzhu.webp"), preload("res://art/yunfei.webp"), preload("res://art/chenglan.webp")]
+const CUTS := [null, preload("res://art/rooftop/mingzhu-poster.webp"), preload("res://art/rooftop/yunfei-poster.webp"), preload("res://art/rooftop/chenglan-poster.webp")]
+## 立繪上的臉部範圍(頭像用)
+const FACE_RECTS := [Rect2(), Rect2(468, 52, 226, 226), Rect2(352, 96, 222, 222), Rect2(256, 42, 218, 218)]
 const PLAYER := preload("res://art/portraits.webp")
-const OUTFITS := [[], ["酒紅旗袍", "鎏金晚裝", "池畔時光"], ["黑色西裝", "翡翠絲絨", "月夜睡袍"], ["流蘇舞衣", "紫夜禮服", "池畔白衫"]]
+const OUTFITS := [[], ["翡翠泳裝", "酒紅裹身裙"], ["珊瑚泳裝", "沙色獵裝"], ["鈷藍泳裝", "海軍藍連身褲"]]
 
 ## 各情境台詞。unlock 依造型等級取用。
 const LINES := {
-	"manli": {
-		"start": ["今晚,只唱給你聽。", "坐近一點嘛,怕我偷看牌?"],
-		"hit": ["咦,你盯上我了?", "哎呀,手滑了。"], "chow": ["這張,我收下囉。"], "pon": ["碰!別眨眼。"], "kong": ["槓!心跳加速了吧?"],
-		"win": ["贏了你,要罰你陪我喝一杯。", "我的手氣,跟歌聲一樣好。"],
-		"lose": ["哎呀,被你看穿了。", "好吧,這一局算你迷人。"],
-		"unlock": ["", "你贏得漂亮,這身晚裝只為你穿。", "散場以後,陪我到池邊吹吹風?"],
-		"ending": "燈光暗下來,她把最後一首歌改成了你的名字。"},
-	"ruolan": {
-		"start": ["在我的場子,規矩由我定。", "讓我看看,你有多少本事。"],
-		"hit": ["哦?膽子不小。", "倒是小看你了。"], "chow": ["剛好合我意。"], "pon": ["碰。別大意。"], "kong": ["槓。還跟得上嗎?"],
-		"win": ["承讓。下次記得多帶點膽量。", "你分心了,是因為我嗎?"],
-		"lose": ["有意思,很久沒人能贏我。", "我開始對你感興趣了。"],
-		"unlock": ["", "難得有人值得我換上這件禮服。", "陽台風涼,留下來聊聊?"],
-		"ending": "她遞給你一把鑰匙:「會所打烊後,這裡只剩我們。」"},
-	"weian": {
-		"start": ["準備好跟上我的節奏了嗎?", "輸了可要陪我跳一支舞。"],
-		"hit": ["喂!那張還我!", "什麼?你有這手?"], "chow": ["接住了!"], "pon": ["碰!踩到拍子了。"], "kong": ["槓!轉個圈給你看。"],
-		"win": ["耶!過來,罰你跳舞。", "你的眼睛,都沒在看牌喔。"],
-		"lose": ["可惡,再來一局!", "你今晚,特別會撩人。"],
-		"unlock": ["", "這件禮服好看嗎?可以看久一點。", "會游泳嗎?池邊等你。"],
-		"ending": "音樂停了,她的手卻沒有放開。「下一支舞,也是你的。」"},
+	"mingzhu": {
+		"start": ["歡迎來頂樓,今天的牌桌我請客。", "陽光正好,慢慢打,不急。"],
+		"hit": ["哎呀,被你截走了。", "你眼睛真尖。"], "chow": ["這張,我收下囉。"], "pon": ["碰!別分心喔。"], "kong": ["槓!今天手氣不錯。"],
+		"win": ["承讓,晚餐你請?", "度假村的規矩:贏的人說了算。"],
+		"lose": ["好吧,這局算你的。", "被你看穿了,真不甘心。"],
+		"unlock": ["", "晚上換件衣服,陪我去吃飯吧。"],
+		"ending": "夕陽落下,她把房卡放到你手邊:「明天也來?」"},
+	"yunfei": {
+		"start": ["讓我看看,你打牌的樣子上不上鏡。", "光線剛好,來一局。"],
+		"hit": ["喂,那張是我的!", "這角度我沒算到。"], "chow": ["剛好合我意。"], "pon": ["碰!這張我拍下了。"], "kong": ["槓!構圖完美。"],
+		"win": ["這一局,值得拍下來。", "快門跟胡牌,都要抓時機。"],
+		"lose": ["有意思,再來一局。", "你今天的運氣,很上鏡。"],
+		"unlock": ["", "換上工作服,帶你去拍城市的夜景。"],
+		"ending": "她把相機遞給你:「這卷底片,只拍了你。」"},
+	"chenglan": {
+		"start": ["熱身完了,開始吧。", "跟上我的節奏。"],
+		"hit": ["反應不錯嘛。", "什麼?你有這手?"], "chow": ["接住了!"], "pon": ["碰!"], "kong": ["槓!再來!"],
+		"win": ["贏了!等等陪我游一趟。", "節奏掌握得剛剛好。"],
+		"lose": ["可惡,再來一局!", "你比看起來厲害嘛。"],
+		"unlock": ["", "下課了,換件衣服陪我散步?"],
+		"ending": "池水映著晚霞,她伸出手:「明天早上,一起晨泳。」"},
 }
 
-static var affection := {"manli": 0, "ruolan": 0, "weian": 0}
+static var affection := {"mingzhu": 0, "yunfei": 0, "chenglan": 0}
 static var _cache := {}
 static var _loaded := false
 
@@ -108,7 +109,7 @@ static func _custom(file: String, exts: Array) -> String:
 	return ""
 
 
-## 某造型的全身圖與來源區域 [Texture2D, Rect2]。
+## 某造型的全身圖與來源區域 [Texture2D, Rect2]。內建圖為左右兩套造型並排。
 static func outfit(seat: int, lv: int) -> Array:
 	var key := "o%d%d" % [seat, lv]
 	if not _cache.has(key):
@@ -118,12 +119,12 @@ static func outfit(seat: int, lv: int) -> Array:
 			_cache[key] = [ImageTexture.create_from_image(img), Rect2(Vector2.ZERO, img.get_size())]
 		else:
 			var t: Texture2D = SHEETS[seat]
-			var w := t.get_width() / 3.0
-			_cache[key] = [t, Rect2(w * lv + 8, 0, w - 16, t.get_height())]
+			var w := t.get_width() / 2.0
+			_cache[key] = [t, Rect2(w * lv, 0, w, t.get_height())]
 	return _cache[key]
 
 
-## 去背立繪 [Texture2D, Rect2]。只換了 outfit 沒換 cut 時仍用內建立繪。
+## 去背立繪(桌邊半身) [Texture2D, Rect2]。
 static func cutout(seat: int, lv: int) -> Array:
 	var key := "c%d%d" % [seat, lv]
 	if not _cache.has(key):
@@ -134,14 +135,15 @@ static func cutout(seat: int, lv: int) -> Array:
 			_cache[key] = [ImageTexture.create_from_image(img), Rect2(Vector2.ZERO, img.get_size())]
 		else:
 			var t: Texture2D = CUTS[seat]
-			var w := t.get_width() / 3.0
-			_cache[key] = [t, Rect2(w * lv + 2, 0, w - 4, t.get_height())]
+			_cache[key] = [t, Rect2(Vector2.ZERO, t.get_size())]
 	return _cache[key]
 
 
+## 以 rect 的寬為準等比例畫出,上緣對齊。
 static func draw_cutout(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := Color.WHITE) -> void:
 	var o := cutout(seat, lv)
-	ci.draw_texture_rect_region(o[0], rect, o[1], mod)
+	var src: Rect2 = o[1]
+	ci.draw_texture_rect_region(o[0], Rect2(rect.position, Vector2(rect.size.x, rect.size.x * src.size.y / src.size.x)), src, mod)
 
 
 static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := Color.WHITE) -> void:
@@ -158,31 +160,9 @@ static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := 
 	ci.draw_texture_rect_region(o[0], rect, src, mod)
 
 
-## 牌桌坐姿 [Texture2D, Rect2]。
-static func seat_art(seat: int, lv: int) -> Array:
-	var t: Texture2D = SEAT_ART[seat]
-	var w := t.get_width() / 3.0
-	return [t, Rect2(w * lv, 0, w, t.get_height())]
-
-
-## 牌桌動態影片:key 為造型等級("0"~"2")或 "act"。custom/{id}_seat_{key}.ogv 可覆蓋。
-static func seat_video(seat: int, key: String) -> VideoStream:
-	var name := "%s_%s" % [IDS[seat], key]
-	var p := _custom(IDS[seat] + "_seat_" + key, ["ogv"])
-	if p == "":
-		p = "res://video/%s.ogv" % name
-		if not ResourceLoader.exists(p) and not FileAccess.file_exists(p):
-			return null
-	var v := VideoStreamTheora.new()
-	v.file = p
-	return v
-
-
-## 表情頭像:0 開心、1 驚訝、2 不服。
-static func draw_mood(ci: CanvasItem, seat: int, mood: int, rect: Rect2, mod := Color.WHITE) -> void:
-	var t: Texture2D = FACES[seat]
-	var w := t.get_width() / 3.0
-	ci.draw_texture_rect_region(t, rect, Rect2(w * mood + w * 0.16, 2, w * 0.7, w * 0.7), mod)
+## 表情頭像(目前各情緒共用同一張臉)。
+static func draw_mood(ci: CanvasItem, seat: int, _mood: int, rect: Rect2, mod := Color.WHITE) -> void:
+	draw_face(ci, seat, rect, mod)
 
 
 ## 方形頭像。
@@ -191,9 +171,7 @@ static func draw_face(ci: CanvasItem, seat: int, rect: Rect2, mod := Color.WHITE
 		var c := PLAYER.get_size() / 2.0
 		ci.draw_texture_rect_region(PLAYER, rect, Rect2(Vector2(4, 4), c - Vector2(8, 8)), mod)
 		return
-	var t: Texture2D = FACES[seat]
-	var w := t.get_width() / 3.0
-	ci.draw_texture_rect_region(t, rect, Rect2(w * 0.12, 0, w * 0.76, w * 0.76), mod)
+	ci.draw_texture_rect_region(CUTS[seat], rect, FACE_RECTS[seat], mod)
 
 
 static func voice(seat: int, key: String) -> AudioStream:
