@@ -25,10 +25,11 @@ func box(t: Transform3D) -> AABB:
 func check(table: Object, g: Game, where: String) -> void:
 	var out: Dictionary = table._layout()
 	var keys := out.keys()
+	_screen_check(table, out, where)
 	var boxes := []
 	for k: String in keys:
 		boxes.append(box(out[k][1]))
-	var edge := Vector2(3.62, 3.12) / Table.K
+	var edge := Vector2(Table.HALF, Table.HALF) / Table.K
 	for i in keys.size():
 		var b: AABB = boxes[i]
 		checks += 1
@@ -53,7 +54,13 @@ func _fail(where: String, msg: String) -> void:
 
 
 func _init() -> void:
-	var table: Object = Table.new()
+	run()
+
+
+func run() -> void:
+	var table: Control = Table.new()
+	root.add_child(table)
+	await process_frame
 	for s in 30:
 		var g := Game.new()
 		g.new_game(1, s)
@@ -79,6 +86,34 @@ func _init() -> void:
 							ch[p] = ai.choose_claim(g, p, o)
 					g.resolve_claims(ch)
 			check(table, g, "局%d步%d" % [s, steps])
-	table.free()
+	table.queue_free()
 	print("layout checks=%d fails=%d" % [checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+## 畫面上的矩形(牌的八個角投影到螢幕)。
+func screen_rect(cam: Camera3D, t: Transform3D) -> Rect2:
+	var h := Vector3(Tile.W, Tile.H, Tile.D) / 2
+	var r := Rect2()
+	for i in 8:
+		var p := cam.unproject_position(t * Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))
+		r = Rect2(p, Vector2.ZERO) if i == 0 else r.expand(p)
+	return r.grow(-2)
+
+
+## 你的手牌不可以在畫面上擋住你自己的副露或花牌。
+func _screen_check(table: Control, out: Dictionary, where: String) -> void:
+	var cam: Camera3D = table.cam
+	var mine := []
+	var other := []
+	for k: String in out:
+		if k.begins_with("h0_"):
+			mine.append(k)
+		elif k.begins_with("m0_") or k.begins_with("f0_"):
+			other.append(k)
+	for a: String in mine:
+		var ra := screen_rect(cam, out[a][1])
+		for b: String in other:
+			checks += 1
+			if ra.intersects(screen_rect(cam, out[b][1])):
+				_fail(where, "%s 在畫面上擋住 %s" % [a, b])

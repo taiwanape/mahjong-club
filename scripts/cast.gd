@@ -134,8 +134,15 @@ static func cutout(seat: int, lv: int) -> Array:
 			img.generate_mipmaps()
 			_cache[key] = [ImageTexture.create_from_image(img), Rect2(Vector2.ZERO, img.get_size())]
 		else:
-			var t: Texture2D = CUTS[seat]
-			_cache[key] = [t, Rect2(Vector2.ZERO, t.get_size())]
+			# 用目前造型的坐姿立繪,裁到人物本身(透明邊去掉),跟牌桌上看到的一致
+			var t: Texture2D = seat_art(seat, lv)
+			var r := Rect2(Vector2.ZERO, t.get_size())
+			var im := t.get_image()
+			if im:
+				if im.is_compressed():
+					im.decompress()
+				r = Rect2(im.get_used_rect())
+			_cache[key] = [t, r]
 	return _cache[key]
 
 
@@ -198,3 +205,12 @@ static func win_video(seat: int) -> VideoStream:
 	var v := VideoStreamTheora.new()
 	v.file = p
 	return v
+
+
+## 牌桌坐姿(已去背,前臂線在圖高 80%)。沒有新圖時先用桌邊半身立繪。
+static func seat_art(seat: int, lv: int) -> Texture2D:
+	var key := "s%d%d" % [seat, lv]
+	if not _cache.has(key):
+		var p := "res://art/rooftop/%s_seat_%d.webp" % [IDS[seat], lv]
+		_cache[key] = load(p) if ResourceLoader.exists(p) else CUTS[seat]
+	return _cache[key]

@@ -1,7 +1,7 @@
 extends Control
-## 牌桌:頂樓泳池實景(含牌桌與椅子)+ 坐在桌邊的對手逐格動畫 + 3D 牌。
-## 由遠到近:實景 → 對手影子 → 對手身體 → 牌 → 伸到桌面上的前臂 → HUD。
-## 鏡頭、位置與遮罩沿用夜雀麻將(Codex)重製版;參考場景單位 ÷ K = 本場景單位(牌寬 1)。
+## 牌桌:高角度鏡頭看整張桌子(參考明星三缺一、神來也麻將的構圖)。
+## 三位對手坐在桌子後方(左後、正後、右後),桌緣自然擋住下半身;你的手牌大而清楚排在最下方。
+## 座標以「參考單位」計(1 單位約 10 公分,牌寬 0.34);÷ K 換成場景單位(牌寬 1)。
 
 signal tile_clicked(kind: int)
 
@@ -13,61 +13,28 @@ const AI := preload("res://scripts/ai.gd")
 const Game := preload("res://scripts/game.gd")
 const NAMES := Cast.NAMES
 const WINDS := "東南西北"
-const TERRACE := preload("res://art/rooftop/terrace.webp")
+const BACKDROP := preload("res://art/rooftop/terrace.webp")
 const K := 0.34
-const FOV := 32.004
-const FPS := 24.0
-const CELL := Vector2(480, 360)
-const PAGE := 16
-## 對手在畫面中的範圍(畫面比例)。1 右、2 對家、3 左
-const BOXES := [Rect2(), Rect2(0.491, 0.051, 0.619, 0.825), Rect2(0.34, 0.037, 0.320, 0.427), Rect2(-0.110, 0.070, 0.613, 0.817)]
-## 各家牌架到桌心的距離與橫移(參考單位)
-const RACK := [2.56, 3.06, 2.50, 3.06]
-const RACK_SHIFT := [0.0, 0.13, 0.0, -0.13]
-const HSTEP := 0.36 / K
-const PLATES := [Rect2(16, 672, 176, 34), Rect2(1090, 540, 174, 34), Rect2(553, 266, 174, 34), Rect2(16, 540, 174, 34)]
-const BUBBLES := [Vector2(640, 500), Vector2(1010, 330), Vector2(640, 230), Vector2(270, 330)]
-const LINES_AT := [Vector2(640, 600), Vector2(905, 112), Vector2(850, 196), Vector2(375, 112)]
+const FOV := 40.0
+const EYE := Vector3(0, 6.0, 8.6)
+const AIM := Vector3(0, 0.2, -0.8)
+## 桌面半寬、牌架到桌心的距離(參考單位)
+const HALF := 3.7
+const RACK := [3.3, 3.1, 3.1, 3.1]
+const RACK_SHIFT := [0.0, 0.5, 0.0, -0.5]
+## 你的手牌:比例、間距、向後仰的角度
+const HSCALE := 1.12
+const HSTEP := 0.35 * 1.12
+## 你的副露:跟手牌同一排、靠右,比例略小
+const MSCALE := 0.9
+const HTILT := -0.42
+## 對手:前臂靠在桌緣的位置(參考單位)與畫面高度
+const SEATS := [Vector3.ZERO, Vector3(2.35, 0.42, -4.12), Vector3(0, 0.42, -4.16), Vector3(-2.35, 0.42, -4.12)]
+const SEAT_H := 3.0
+const PLATES := [Rect2(16, 672, 176, 34), Rect2(1060, 236, 174, 34), Rect2(553, 8, 174, 34), Rect2(46, 236, 174, 34)]
+const BUBBLES := [Vector2(640, 470), Vector2(1000, 190), Vector2(640, 150), Vector2(280, 190)]
+const LINES_AT := [Vector2(640, 600), Vector2(1010, 96), Vector2(860, 70), Vector2(330, 96)]
 const GOLD := Color("e8c078")
-const MATTE := "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never%s;
-uniform sampler2D t : source_color, filter_linear;
-uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0);
-uniform int seat = 2;
-uniform int mode = 0;
-uniform float lit = 1.0;
-void fragment() {
-	vec2 p = SCREEN_UV;
-	vec2 uv = region.xy + UV * region.zw;
-	vec4 c = texture(t, uv);
-	float matte = 1.0;
-	if (mode == 1) {
-		float left_edge = mix(0.225, 0.025, clamp((p.y - 0.424) / 0.531, 0.0, 1.0));
-		float inside = smoothstep(0.423, 0.427, p.y) * smoothstep(left_edge - 0.003, left_edge + 0.003, p.x);
-		inside *= 1.0 - smoothstep(1.0 - left_edge - 0.003, 1.0 - left_edge + 0.003, p.x);
-		float elbow;
-		if (seat == 2) {
-			elbow = (1.0 - smoothstep(0.475, 0.495, p.y)) * smoothstep(0.342, 0.350, p.x) * (1.0 - smoothstep(0.651, 0.660, p.x));
-		} else if (seat == 3) {
-			elbow = smoothstep(0.191, 0.231, p.x) * (1.0 - smoothstep(0.725, 0.765, p.y));
-		} else {
-			elbow = (1.0 - smoothstep(0.756, 0.805, p.x)) * (1.0 - smoothstep(0.730, 0.770, p.y));
-		}
-		matte = elbow * inside;
-	}
-	float bottom = seat == 2 ? 0.516 : 0.870;
-	float falloff = seat == 2 ? 0.020 : 0.052;
-	matte *= 1.0 - smoothstep(bottom - falloff, bottom, p.y);
-	if (mode == 2) {
-		vec2 s = 3.0 / vec2(textureSize(t, 0));
-		float a = (c.a + texture(t, uv + vec2(s.x, 0.0)).a + texture(t, uv - vec2(s.x, 0.0)).a
-			+ texture(t, uv + vec2(0.0, s.y)).a + texture(t, uv - vec2(0.0, s.y)).a) / 5.0;
-		ALBEDO = vec3(0.018, 0.026, 0.023);
-		ALPHA = a * matte * 0.31;
-	} else {
-		ALBEDO = c.rgb * lit;
-		ALPHA = c.a * matte;
-	}
-}"
 
 var g: Game
 var interactive := false
@@ -81,11 +48,9 @@ var lines := {}
 var world: Node3D
 var cam: Camera3D
 var _marker: MeshInstance3D
-var _tiles := {}      # key -> {node, shadow, target, kind}
+var _tiles := {}      # key -> {node, blob, target, kind}
 var _pool := []
-var _people := []     # [body, arm, shadow 材質, 亮度, 動作開始時間或 -1, 上次影格]
-var _cues := {}
-var _sheets := {}
+var _people := []     # [quad, 材質, 亮度, 出牌開始時間(-1 表示沒有), 造型等級]
 var _fly := {}
 var _tenpai := []
 var _time := 0.0
@@ -107,6 +72,27 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ 場景
 
+func _mat(tex: Texture2D, tint: Color, rough: float, uv := Vector3.ONE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.albedo_color = tint
+	m.roughness = rough
+	m.uv1_scale = uv
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _box(size_: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = size_ / K
+	var n := MeshInstance3D.new()
+	n.mesh = b
+	n.material_override = mat
+	n.position = pos / K
+	world.add_child(n)
+	return n
+
+
 func _build_world() -> void:
 	world = Node3D.new()
 	add_child(world)
@@ -115,36 +101,63 @@ func _build_world() -> void:
 	env.background_color = Color("0a181b")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("f7e4cb")
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_energy = 0.34
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 
 	cam = Camera3D.new()
 	cam.fov = FOV
-	cam.far = 200
+	cam.far = 300
 	world.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 4.904, 9.562) / K, Vector3(0, 0, -1.957) / K)
+	cam.look_at_from_position(EYE / K, AIM / K)
 	cam.make_current()
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-57, -24, 0)
+	sun.rotation_degrees = Vector3(-58, -28, 0)
 	sun.light_color = Color("fff0d6")
-	sun.light_energy = 0.8
+	sun.light_energy = 0.75
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.5
+	sun.shadow_opacity = 0.55
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 70
 	world.add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-28, 134, 0)
 	fill.light_color = Color("afdaf2")
-	fill.light_energy = 0.2
+	fill.light_energy = 0.22
 	world.add_child(fill)
+
+	# 背景:頂樓泳池
+	var bm := ShaderMaterial.new()
+	bm.shader = Shader.new()
+	bm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
+uniform sampler2D t : source_color, filter_linear_mipmap;
+void fragment() { vec3 c = textureLod(t, vec2(UV.x, 0.08 + UV.y * 0.84), 2.2).rgb; ALBEDO = c * mix(0.62, 0.38, UV.y); }"
+	bm.set_shader_parameter("t", BACKDROP)
+	_screen_quad(Rect2(-40, -40, 1360, 800), 250, bm)
+
+	# 牌桌:綠呢桌面、木框
+	var felt := _mat(load("res://art/rooftop/cloth.webp"), Color("2f6f69"), 0.95, Vector3(4, 4, 4))
+	var wood := _mat(load("res://art/rooftop/wood.webp"), Color("a8774c"), 0.45, Vector3(2.2, 0.6, 1))
+	var dark := _mat(load("res://art/rooftop/wood.webp"), Color("7a5236"), 0.55, Vector3(2.2, 0.6, 1))
+	_box(Vector3(HALF * 2, 0.06, HALF * 2), Vector3(0, -0.03, 0), felt)
+	for s in 4:
+		var b := Basis(Vector3.UP, s * PI / 2)
+		var rail := _box(Vector3(HALF * 2 + 0.56, 0.26, 0.28), b * Vector3(0, 0.07, HALF + 0.14), wood)
+		rail.basis = b
+		var apron := _box(Vector3(HALF * 2 + 0.6, 0.7, 0.3), b * Vector3(0, -0.4, HALF + 0.15), dark)
+		apron.basis = b
+	_box(Vector3(HALF * 2 + 0.2, 0.6, HALF * 2 + 0.2), Vector3(0, -0.36, 0), dark)
 
 	# 每張牌底下的柔和影子
 	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 64:
 			var q := (Vector2(x, y) - Vector2(31.5, 31.5)) / 32.0
-			img.set_pixel(x, y, Color(0.014, 0.032, 0.035, pow(maxf(0.0, 1.0 - q.length_squared()), 2.3) * 0.59))
+			img.set_pixel(x, y, Color(0.014, 0.032, 0.035, pow(maxf(0.0, 1.0 - q.length_squared()), 2.3) * 0.5))
 	_blob_mesh = PlaneMesh.new()
 	_blob_mesh.size = Vector2(0.69, 0.53) / K
 	_blob_mat = StandardMaterial3D.new()
@@ -185,87 +198,73 @@ func _screen_quad(r: Rect2, depth: float, mat: Material) -> MeshInstance3D:
 	return n
 
 
-func _seat_rect(s: int) -> Rect2:
-	var b: Rect2 = BOXES[s]
-	var box := Rect2(b.position * Vector2(1280, 720), b.size * Vector2(1280, 720))
-	var sc := box.size / 0.75
-	return Rect2(box.position - sc * Vector2(0.125, 0.083), sc)
-
-
+## 對手立繪:在桌後、面向鏡頭的平面;前臂那條線(圖高 80%)對齊桌緣。
 func _build_people() -> void:
-	var bm := ShaderMaterial.new()
-	bm.shader = Shader.new()
-	bm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
+	var sh := Shader.new()
+	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_prepass_alpha;
 uniform sampler2D t : source_color, filter_linear_mipmap;
-void fragment() { ALBEDO = texture(t, UV).rgb; }"
-	bm.set_shader_parameter("t", TERRACE)
-	_screen_quad(Rect2(0, 0, 1280, 720), 110, bm)
-	var path := "res://art/rooftop/cues.json"
-	_cues = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var flat := Shader.new()
-	flat.code = MATTE % ""
-	var ontop := Shader.new()
-	ontop.code = MATTE % ", depth_test_disabled"
+uniform float lit = 1.0;
+void fragment() {
+	vec4 c = texture(t, UV);
+	ALBEDO = c.rgb * lit;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}"
 	for s in range(1, 4):
-		var mats := []
-		for mode in 3:
-			var m := ShaderMaterial.new()
-			m.shader = ontop if mode == 1 else flat
-			m.render_priority = 10 if mode == 1 else 0
-			m.set_shader_parameter("seat", s)
-			m.set_shader_parameter("mode", mode)
-			mats.append(m)
-		var r := _seat_rect(s)
-		_screen_quad(Rect2(r.position + Vector2(-12.8, 14.4), r.size), 106, mats[2])
-		_screen_quad(r, 100, mats[0])
-		_screen_quad(r, 30, mats[1])
-		_people.append([mats[0], mats[1], mats[2], 1.0, -1.0, ""])
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		var q := MeshInstance3D.new()
+		q.mesh = QuadMesh.new()
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(q)
+		_people.append([q, m, 1.0, -1.0, -1])
 
 
-func _sheet(name: String) -> Texture2D:
-	if not _sheets.has(name):
-		_sheets[name] = load("res://art/rooftop/%s.webp" % name)
-	return _sheets[name]
-
-
-## 每格畫面挑出該播的影格:待機來回擺動後停一下;出牌時播一次。
-func _animate_people() -> void:
+func _update_people() -> void:
 	for s in range(1, 4):
 		var p: Array = _people[s - 1]
-		var id: String = Cast.IDS[s]
-		var cue: Dictionary = _cues[id]
-		var clip := "idle"
-		var frame := 0
-		if p[4] >= 0 and (_time - p[4]) * FPS < cue.discard:
-			clip = "discard"
-			frame = clampi(floori((_time - p[4]) * FPS), 0, int(cue.discard) - 1)
-		else:
-			p[4] = -1.0
-			var n: int = cue.idle
-			var cycle := maxi(2, n * 2 - 2)
-			var step := floori(fposmod(_time + s * 1.36, 3.8 + s * 0.51) * FPS)
-			if step < cycle:
-				frame = step if step < n else cycle - step
-		var stamp := "%s-%d" % [clip, frame]
-		if stamp == p[5]:
+		var lv := Cast.level(s)
+		if p[4] == lv:
 			continue
-		p[5] = stamp
-		var tex := _sheet("%s-%s-%d" % [id, clip, frame / PAGE])
-		var cell := frame % PAGE
+		p[4] = lv
+		var tex: Texture2D = Cast.seat_art(s, lv)
+		p[1].set_shader_parameter("t", tex)
 		var sz := tex.get_size()
-		var region := Vector4(cell % 4 * CELL.x / sz.x, cell / 4 * CELL.y / sz.y, CELL.x / sz.x, CELL.y / sz.y)
-		for i in 3:
-			p[i].set_shader_parameter("t", tex)
-			p[i].set_shader_parameter("region", region)
+		(p[0].mesh as QuadMesh).size = Vector2(SEAT_H * sz.x / sz.y, SEAT_H) / K
+
+
+## 每格:對手的呼吸、出牌時往前傾一下。
+func _animate_people() -> void:
+
+	for s in range(1, 4):
+		var p: Array = _people[s - 1]
+		var q: MeshInstance3D = p[0]
+		var lean := 0.0
+		if p[3] >= 0:
+			var t: float = _time - p[3]
+			lean = sin(clampf(t / 0.9, 0, 1) * PI) * 0.22
+			if t > 0.9:
+				p[3] = -1.0
+		var breathe := sin(_time * 1.7 + s * 1.9) * 0.012
+		var base: Vector3 = SEATS[s]
+		# 直立的立牌(下半身自然藏在桌框後),只朝鏡頭稍微轉一點;
+		# 鏡頭由上往下看會把立牌壓扁,高度補回來。
+		var dir := (cam.global_position * K - base)
+		var yaw := atan2(dir.x, dir.z) * 0.35
+		var squash := 1.0 / maxf(0.75, cos(atan2(dir.y, Vector2(dir.x, dir.z).length())))
+		var scale := 1.0 + breathe
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * squash, 1))
+		var center := base + Vector3(0, SEAT_H * 0.3 * scale * squash, lean)
+		q.transform = Transform3D(basis, center / K)
 
 
 ## 出牌動作;回傳牌離手的秒數。
 func act(s: int) -> float:
 	if s <= 0 or s > 3:
 		return 0.0
-	_people[s - 1][4] = _time
-	return (float(_cues[Cast.IDS[s]].release) + 0.2) / FPS
-
+	_people[s - 1][3] = _time
+	return 0.45
 
 # ------------------------------------------------------------ 牌的擺放
 
@@ -306,32 +305,55 @@ func _layout() -> Dictionary:
 		var shift: float = RACK_SHIFT[s]
 		var fs := 0.62
 		for i in p.flowers.size():
-			out["f%d_%d" % [s, i]] = [p.flowers[i], _at(s, Vector3(0.95 + i * 0.225, _lay(fs), d - 0.42), _flat(), fs), 0]
+			var fpos := Vector3(-HALF + 0.3 + i * 0.225, _lay(fs), 2.5) if s == 0 else Vector3(0.95 + i * 0.225, _lay(fs), d - 0.42)
+			out["f%d_%d" % [s, i]] = [p.flowers[i], _at(s, fpos, _flat(), fs), 0]
 		var ms := 0.83 if s == 0 else 0.75
 		var mw := ms * K * 1.02
 		var n: int = p.hand.size()
 		var melds_w: float = p.melds.size() * (3 * mw + 0.06)
 		var x := 0.0
 		if s == 0:
+			# 你的手牌:大、微微後仰;副露接在同一排右邊(比例略小),整排置中
 			var h := display_hand()
-			var step := HSTEP * K
-			x = -(n * step + melds_w + 0.14) / 2 + step / 2
+			var step: float = HSTEP
+			var tilt := Basis(Vector3.RIGHT, HTILT)
+			var mstep := MSCALE * K * 1.02
+			var row_w := 0.0
+			for m: Dictionary in p.melds:
+				row_w += (3 if m.type in ["chow", "pon"] else 4) * mstep + 0.08
+			var span: float = n * step + 0.18
+			var total := span + (0.14 + row_w if row_w > 0 else 0.0)
+			x = -total / 2 + step / 2
 			var seen := {}
 			for i in h.size():
 				if i == h.size() - 1 and h.size() % 3 == 2:
-					x += 0.14
+					x += 0.18
 				seen[h[i]] = seen.get(h[i], 0) + 1
 				var up := 0.0
 				if g.phase != Game.END and (i == hover or i == selected):
-					up = 0.1
+					up = 0.14
 				var mark := 0
 				if interactive and not g.can_discard(h[i]):
 					mark = 2
 				elif interactive and h[i] == suggested:
 					mark = 1
-				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, Vector3(x, Tile.H * K / 2 + 0.005 + up, d), Basis.IDENTITY, 1.0), mark]
+				var pos := Vector3(x, Tile.H * K * HSCALE / 2 * cos(HTILT) + 0.01, d) + tilt.y * up
+				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, pos, tilt, HSCALE), mark]
 				x += step
-			x += 0.1 - step / 2 + mw / 2
+			x = -total / 2 + span + 0.14 + mstep / 2
+			var back := tilt * Basis(Vector3.UP, PI)
+			for mi in p.melds.size():
+				var m: Dictionary = p.melds[mi]
+				for i in (3 if m.type in ["chow", "pon"] else 4):
+					var k: int = m.kind + (i if m.type == "chow" else 0)
+					var basis := tilt
+					if m.type == "akong" and (i == 0 or i == 3) and g.phase != Game.END:
+						basis = back
+					var pos := Vector3(x, Tile.H * K * MSCALE / 2 * cos(HTILT) + 0.01, d + 0.04)
+					out["m0_%d_%d" % [mi, i]] = [k, _at(0, pos, basis, MSCALE), 0]
+					x += mstep
+				x += 0.08
+			continue
 		else:
 			var reveal := g.phase == Game.END
 			var hs := 0.86
@@ -440,10 +462,8 @@ func fly(seat: int, kind: int) -> float:
 		if _tiles.has(key):
 			from = _tiles[key].node.transform
 	else:
-		var cue: Array = _cues[Cast.IDS[seat]].hand
-		var r := _seat_rect(seat)
-		var at := _desk_point(r.position + Vector2(cue[0], cue[1]) * r.size)
-		from = Transform3D(Basis(Vector3.UP, seat * PI / 2) * _flat().scaled(Vector3.ONE * 0.86), at)
+		var at: Vector3 = SEATS[seat] + Vector3(0, 0.25, 0.35)
+		from = Transform3D(Basis(Vector3.UP, seat * PI / 2) * _flat().scaled(Vector3.ONE * 0.86), at / K)
 	_fly = {"seat": seat, "from": from}
 	return wait
 
@@ -464,6 +484,7 @@ func refresh() -> void:
 	if g and g.players[0].hand.size() % 3 == 1:
 		_tenpai = Rules.waits(Rules.to_counts(g.players[0].hand), g.need(0))
 	_hint_key = []
+	_update_people()
 	_sync()
 	queue_redraw()
 
@@ -521,9 +542,8 @@ func _process(delta: float) -> void:
 		for s in range(1, 4):
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 			var p: Array = _people[s - 1]
-			p[3] = lerpf(p[3], 1.04 if active or lines.has(s) else 0.94, 1.0 - exp(-delta * 6))
-			p[0].set_shader_parameter("lit", p[3])
-			p[1].set_shader_parameter("lit", p[3])
+			p[2] = lerpf(p[2], 1.05 if active or lines.has(s) else 0.95, 1.0 - exp(-delta * 6))
+			p[1].set_shader_parameter("lit", p[2])
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 0.42 / K + sin(_time * 5) * 0.14, 0)
 
@@ -628,7 +648,7 @@ func _draw_header() -> void:
 	if g.streak > 0:
 		t += " · 連莊 %d" % g.streak
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 32
-	var r := Rect2(640 - w / 2, 14, w, 30)
+	var r := Rect2(1048 - w, 16, w, 30)
 	draw_style_box(Art.card(Color("0e2326d9"), Color("8e7853b0"), 6), r)
 	draw_string(f, r.position + Vector2(0, 21), t, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Art.UI_PAPER)
 
