@@ -300,13 +300,13 @@ func _layout() -> Dictionary:
 		for i in p.river.size():
 			var row: int = i / 6
 			var col: int = i - row * 6
-			var z := 0.95 + mini(row, 3) * 0.36 + maxi(row - 3, 0) * 0.04
-			out["r%d_%d" % [s, i]] = [p.river[i], _at(s, Vector3((col - 2.5) * 0.28 + maxi(row - 3, 0) * 0.06, _lay(rs), z), _flat(), rs), 0]
+			var z := 1.05 + row * 0.36
+			out["r%d_%d" % [s, i]] = [p.river[i], _at(s, Vector3((col - 2.5) * 0.28, _lay(rs), z), _flat(), rs), 0]
 		var d: float = RACK[s]
 		var shift: float = RACK_SHIFT[s]
 		var fs := 0.62
 		for i in p.flowers.size():
-			out["f%d_%d" % [s, i]] = [p.flowers[i], _at(s, Vector3(-2.6 + i * 0.22, _lay(fs), d - 0.5), _flat(), fs), 0]
+			out["f%d_%d" % [s, i]] = [p.flowers[i], _at(s, Vector3(0.95 + i * 0.225, _lay(fs), d - 0.42), _flat(), fs), 0]
 		var ms := 0.83 if s == 0 else 0.75
 		var mw := ms * K * 1.02
 		var n: int = p.hand.size()
