@@ -11,6 +11,7 @@ const CELL := Vector2(300, 380)
 const SHADER := "
 shader_type spatial;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D back : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 glow : source_color = vec3(0.0);
 varying vec3 lp;
@@ -20,14 +21,16 @@ void fragment() {
 	vec2 cell = floor(COLOR.rg * 255.0 + 0.5);
 	vec2 uv = vec2(lp.x / 1.0 + 0.5, 0.5 - lp.y / 1.32);
 	vec3 face = texture(atlas, (cell + clamp(uv, 0.02, 0.98)) / vec2(8.0, 6.0)).rgb;
+	vec2 au = (cell + clamp(uv, 0.02, 0.98)) / vec2(8.0, 6.0);
+	float l0 = dot(textureLod(atlas, au, 1.0).rgb, vec3(0.33));
+	float l1 = dot(textureLod(atlas, au - vec2(0.0011, 0.0013), 1.0).rgb, vec3(0.33));
+	face += (l0 - l1) * 0.35;
 	float jade = smoothstep(-0.07, -0.09, lp.z);
 	vec3 col = mix(vec3(0.94, 0.90, 0.80), vec3(0.02, 0.27, 0.2), jade);
 	float on_face = smoothstep(0.6, 0.95, ln.z) * COLOR.b;
 	col = mix(col, face, on_face);
 	float on_back = smoothstep(0.8, 0.97, -ln.z);
-	vec2 q = abs(lp.xy);
-	float dia = abs(q.x / 0.26 + q.y / 0.38 - 1.0);
-	col = mix(col, vec3(0.75, 0.6, 0.28), on_back * smoothstep(0.09, 0.04, dia) * 0.8);
+	col = mix(col, texture(back, vec2(1.0 - uv.x, uv.y)).rgb, on_back);
 	ALBEDO = col * tint;
 	EMISSION = glow * (0.5 + 0.5 * on_face);
 	ROUGHNESS = mix(0.32, 0.2, jade);
@@ -47,6 +50,7 @@ static func material(mark: int) -> ShaderMaterial:
 		for e: Array in [[Color.WHITE, Color.BLACK], [Color("fff0c0"), Color("7a4e10")], [Color("5c5a66"), Color.BLACK]]:
 			var m := ShaderMaterial.new()
 			m.shader = sh
+			m.set_shader_parameter("back", load("res://art/back.webp"))
 			m.set_shader_parameter("tint", e[0])
 			m.set_shader_parameter("glow", e[1])
 			_mats.append(m)

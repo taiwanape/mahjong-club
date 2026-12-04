@@ -3,6 +3,7 @@ extends Control
 
 const Art := preload("res://scripts/tile_art.gd")
 const Cast := preload("res://scripts/cast.gd")
+const LOGO := preload("res://art/logo.webp")
 const BG := preload("res://art/club.webp")
 
 var _t := 0.0
@@ -41,8 +42,8 @@ func _draw() -> void:
 	# 標題
 	var f := Art.tile_font()
 	var x := 820.0
-	draw_string_outline(f, Vector2(x, 190), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 112, 22, Color(0.9, 0.55, 0.2, 0.14))
-	draw_string(f, Vector2(x + 2, 193), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 112, Color(0.2, 0.05, 0.05))
-	draw_string(f, Vector2(x, 190), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 112, Color("f6d694"))
-	draw_line(Vector2(x + 4, 222), Vector2(x + 336, 222), Color("c99a4e"), 1.5, true)
-	draw_string(Art.ui_font(), Vector2(x + 4, 256), "麻 將 會 所", HORIZONTAL_ALIGNMENT_CENTER, 332, 22, Color("e9dcf2"))
+	draw_texture_rect(LOGO, Rect2(988 - 290, 40, 580, 193), false, Color(1, 1, 1, 0.9 + 0.1 * sin(_t * 1.6)))
+	draw_string_outline(f, Vector2(x + 27, 195), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, 22, Color(0.9, 0.55, 0.2, 0.14))
+	draw_string(f, Vector2(x + 29, 198), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, Color(0.2, 0.05, 0.05))
+	draw_string(f, Vector2(x + 27, 195), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 94, Color("f6d694"))
+	draw_string(Art.ui_font(), Vector2(x + 2, 268), "麻 將 會 所", HORIZONTAL_ALIGNMENT_CENTER, 332, 24, Color("e9dcf2"))

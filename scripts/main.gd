@@ -10,6 +10,10 @@ const CutIn := preload("res://scripts/cutin.gd")
 const Cover := preload("res://scripts/cover.gd")
 const ActionButton := preload("res://scripts/action_button.gd")
 const Cast := preload("res://scripts/cast.gd")
+const TexBox := preload("res://scripts/tex_box.gd")
+const PANEL := preload("res://art/panel.webp")
+const BTN_RED := preload("res://art/btn_red.webp")
+const BTN_DARK := preload("res://art/btn_dark.webp")
 const Stage := preload("res://scripts/stage.gd")
 static var age_ok := false
 const Scorer := preload("res://scripts/scorer.gd")
@@ -102,7 +106,7 @@ func _age_gate() -> void:
 
 ## 台詞泡泡加配音;key 對應 Cast.LINES。
 func _speak(seat: int, key: String) -> void:
-	table.speak(seat, Cast.line(seat, key))
+	table.speak(seat, Cast.line(seat, key), {"lose": 2, "hit": 1}.get(key, 0))
 	_play_voice(seat, key)
 
 
@@ -124,20 +128,15 @@ func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = Art.ui_font()
 	t.default_font_size = 18
-	var mk := func(c: Color, b: Color, glow: Color) -> StyleBoxFlat:
-		var s: StyleBoxFlat = Art.box(c, 8, b, 1).duplicate()
-		s.content_margin_left = 16
-		s.content_margin_right = 16
-		s.content_margin_top = 4
-		s.content_margin_bottom = 4
-		s.shadow_color = glow
-		s.shadow_size = 8
-		return s
-	t.set_stylebox("normal", "Button", mk.call(Color(0.1, 0.07, 0.15, 0.85), Color(1, 1, 1, 0.16), Color(0, 0, 0, 0.35)))
-	t.set_stylebox("hover", "Button", mk.call(Color(0.2, 0.13, 0.26, 0.95), Color(1, 0.8, 0.45, 0.9), Color(1, 0.7, 0.3, 0.2)))
-	t.set_stylebox("pressed", "Button", mk.call(Color("c99a4e"), Color("ffe7b0"), Color(1, 0.7, 0.3, 0.25)))
-	t.set_color("font_pressed_color", "Button", Color("24120a"))
-	t.set_color("font_hover_pressed_color", "Button", Color("24120a"))
+	var mk := func(tx: Texture2D, m: Color) -> StyleBox:
+		return TexBox.make(tx, Vector2(112, 0), 0, 16, m)
+	for e: Array in [["normal", BTN_DARK, Color.WHITE], ["hover", BTN_DARK, Color(1.5, 1.4, 1.5)], ["pressed", BTN_RED, Color.WHITE], ["hover_pressed", BTN_RED, Color(1.2, 1.15, 1.15)]]:
+		var sb: StyleBox = mk.call(e[1], e[2])
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		t.set_stylebox(e[0], "Button", sb)
+	t.set_color("font_pressed_color", "Button", Color("fff0c8"))
+	t.set_color("font_hover_pressed_color", "Button", Color("fff0c8"))
 	t.set_color("font_color", "Button", Color("e8e0f0"))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	return t
@@ -172,10 +171,7 @@ func _dialog(dim := 0.55) -> VBoxContainer:
 	center.size = Vector2(1280, 720)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = Art.box(Color(0.065, 0.045, 0.1, 0.94), 16, Color(1, 0.8, 0.45, 0.4), 1).duplicate()
-	sb.shadow_color = Color(0, 0, 0, 0.6)
-	sb.shadow_size = 30
-	sb.set_content_margin_all(30)
+	var sb := TexBox.make(PANEL, Vector2(160, 160), 0.42, 44)
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
 	var v := VBoxContainer.new()
@@ -466,12 +462,16 @@ func _do_claims() -> void:
 			choices[0] = await _human_claim(human)
 	else:
 		await _wait(0.3)
+	var from: int = g.claim_from
 	var r := g.resolve_claims(choices)
 	var words := {"pon": "碰", "chow": "吃", "kong": "槓"}
 	if words.has(r.a):
 		_play(_click)
 		table.say(r.player, words[r.a])
-		_speak(r.player, r.a)
+		if r.player == 0 and r.a != "chow" and from > 0:
+			_speak(from, "hit")
+		else:
+			_speak(r.player, r.a)
 		table.refresh()
 		await _wait(0.8)
 
@@ -506,13 +506,9 @@ func _add_action(text: String, act: Dictionary, _hot := false) -> void:
 
 
 func _make_hot(b: Button) -> void:
-	for e: Array in [["normal", Color("b8231f")], ["hover", Color("d8382c")]]:
-		var s: StyleBoxFlat = theme.get_stylebox(e[0], "Button").duplicate()
-		s.bg_color = e[1]
-		s.border_color = Color("ffcf80")
-		s.shadow_color = Color(0.9, 0.2, 0.15, 0.35)
-		s.shadow_size = 14
-		b.add_theme_stylebox_override(e[0], s)
+	for e: Array in [["normal", Color.WHITE], ["hover", Color(1.25, 1.2, 1.15)], ["pressed", Color(0.8, 0.8, 0.8)]]:
+		b.add_theme_stylebox_override(e[0], TexBox.make(BTN_RED, Vector2(112, 0), 0, 4, e[1]))
+	b.add_theme_color_override("font_color", Color("ffeec4"))
 
 
 func _await_human() -> Dictionary:

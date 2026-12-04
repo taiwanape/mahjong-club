@@ -4,6 +4,8 @@ extends Control
 const Art := preload("res://scripts/tile_art.gd")
 const Cast := preload("res://scripts/cast.gd")
 
+const BURST := preload("res://art/burst.webp")
+
 var seat := 0
 var text := ""
 var duration := 2.0
@@ -57,8 +59,11 @@ func _draw() -> void:
 		var x := fposmod(s[4] - _t * s[2], 2200.0) - 500
 		draw_line(Vector2(x, s[0]), Vector2(x + s[1], s[0] - s[1] / 16), Color(1, 0.75, 0.45, 0.16 * a), s[3], true)
 	var c := Vector2(900, 350)
-	for i in 5:
-		draw_circle(c, 130.0 + i * 55, Color(1, 0.62, 0.25, 0.045 * a), true, -1, true)
+	for e: Array in [[0.12, 980.0, 0.85], [-0.07, 1250.0, 0.45]]:
+		var z: float = e[1] * (0.6 + 0.4 * enter)
+		draw_set_transform(c, _t * e[0])
+		draw_texture_rect(BURST, Rect2(-z / 2, -z / 2, z, z), false, Color(1, 1, 1, e[2] * a))
+	draw_set_transform(Vector2.ZERO)
 	# 立繪
 	var sx := lerpf(-520, 20, enter) + p * 26
 	if seat == 0:

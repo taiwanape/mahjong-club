@@ -15,6 +15,7 @@ const THRESHOLDS := [0, 3, 8]
 const SAVE := "user://club_save.json"
 const SHEETS := [null, preload("res://art/manli.webp"), preload("res://art/ruolan.webp"), preload("res://art/weian.webp")]
 const CUTS := [null, preload("res://art/manli_cut.webp"), preload("res://art/ruolan_cut.webp"), preload("res://art/weian_cut.webp")]
+const FACES := [null, preload("res://art/manli_face.webp"), preload("res://art/ruolan_face.webp"), preload("res://art/weian_face.webp")]
 const PLAYER := preload("res://art/portraits.webp")
 const OUTFITS := [[], ["酒紅旗袍", "鎏金晚裝", "池畔時光"], ["黑色西裝", "翡翠絲絨", "月夜睡袍"], ["流蘇舞衣", "紫夜禮服", "池畔白衫"]]
 
@@ -22,21 +23,21 @@ const OUTFITS := [[], ["酒紅旗袍", "鎏金晚裝", "池畔時光"], ["黑色
 const LINES := {
 	"manli": {
 		"start": ["今晚,只唱給你聽。", "坐近一點嘛,怕我偷看牌?"],
-		"chow": ["這張,我收下囉。"], "pon": ["碰!別眨眼。"], "kong": ["槓!心跳加速了吧?"],
+		"hit": ["咦,你盯上我了?", "哎呀,手滑了。"], "chow": ["這張,我收下囉。"], "pon": ["碰!別眨眼。"], "kong": ["槓!心跳加速了吧?"],
 		"win": ["贏了你,要罰你陪我喝一杯。", "我的手氣,跟歌聲一樣好。"],
 		"lose": ["哎呀,被你看穿了。", "好吧,這一局算你迷人。"],
 		"unlock": ["", "你贏得漂亮,這身晚裝只為你穿。", "散場以後,陪我到池邊吹吹風?"],
 		"ending": "燈光暗下來,她把最後一首歌改成了你的名字。"},
 	"ruolan": {
 		"start": ["在我的場子,規矩由我定。", "讓我看看,你有多少本事。"],
-		"chow": ["剛好合我意。"], "pon": ["碰。別大意。"], "kong": ["槓。還跟得上嗎?"],
+		"hit": ["哦?膽子不小。", "倒是小看你了。"], "chow": ["剛好合我意。"], "pon": ["碰。別大意。"], "kong": ["槓。還跟得上嗎?"],
 		"win": ["承讓。下次記得多帶點膽量。", "你分心了,是因為我嗎?"],
 		"lose": ["有意思,很久沒人能贏我。", "我開始對你感興趣了。"],
 		"unlock": ["", "難得有人值得我換上這件禮服。", "陽台風涼,留下來聊聊?"],
 		"ending": "她遞給你一把鑰匙:「會所打烊後,這裡只剩我們。」"},
 	"weian": {
 		"start": ["準備好跟上我的節奏了嗎?", "輸了可要陪我跳一支舞。"],
-		"chow": ["接住了!"], "pon": ["碰!踩到拍子了。"], "kong": ["槓!轉個圈給你看。"],
+		"hit": ["喂!那張還我!", "什麼?你有這手?"], "chow": ["接住了!"], "pon": ["碰!踩到拍子了。"], "kong": ["槓!轉個圈給你看。"],
 		"win": ["耶!過來,罰你跳舞。", "你的眼睛,都沒在看牌喔。"],
 		"lose": ["可惡,再來一局!", "你今晚,特別會撩人。"],
 		"unlock": ["", "這件禮服好看嗎?可以看久一點。", "會游泳嗎?池邊等你。"],
@@ -154,6 +155,13 @@ static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := 
 	else:
 		src.size.y = src.size.x / ratio
 	ci.draw_texture_rect_region(o[0], rect, src, mod)
+
+
+## 表情頭像:0 開心、1 驚訝、2 不服。
+static func draw_mood(ci: CanvasItem, seat: int, mood: int, rect: Rect2, mod := Color.WHITE) -> void:
+	var t: Texture2D = FACES[seat]
+	var w := t.get_width() / 3.0
+	ci.draw_texture_rect_region(t, rect, Rect2(w * mood + w * 0.16, 2, w * 0.7, w * 0.7), mod)
 
 
 ## 方形頭像。

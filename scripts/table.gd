@@ -14,6 +14,8 @@ const WINDS := "東南西北"
 const PLATES := [Rect2(24, 556, 188, 54), Rect2(1080, 300, 188, 54), Rect2(752, 30, 188, 54), Rect2(12, 300, 188, 54)]
 const BUBBLES := [Vector2(640, 520), Vector2(1010, 250), Vector2(640, 190), Vector2(270, 250)]
 const LINES_AT := [Vector2(640, 570), Vector2(890, 215), Vector2(460, 100), Vector2(380, 215)]
+const TexBox := preload("res://scripts/tex_box.gd")
+const PLATE := preload("res://art/plate.webp")
 const FOV := 38.0
 const GOLD := Color("e8c078")
 
@@ -42,6 +44,10 @@ var _moving := {}
 var _hint_key := []
 var _hint_waits := []
 var _hint_left := []
+
+
+var _plate_on := TexBox.make(PLATE, Vector2(96, 0), 0, 0, Color(1.5, 1.4, 1.3))
+var _plate_off := TexBox.make(PLATE, Vector2(96, 0))
 
 
 func _ready() -> void:
@@ -122,6 +128,10 @@ func _build_world() -> void:
 	felt.material_override = fm
 	world.add_child(felt)
 	var lacquer := _std(Color("1c0d12"), 0.18, 0.1)
+	var inlay := _std(Color(1.1, 1.1, 1.1), 0.22)
+	inlay.albedo_texture = load("res://art/wood.webp")
+	inlay.uv1_scale = Vector3(7, 1, 1)
+	inlay.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var gold := _std(Color("d8a850"), 0.28, 0.75)
 	gold.emission_enabled = true
 	gold.emission = Color("5a3a10")
@@ -129,6 +139,15 @@ func _build_world() -> void:
 		var b := Basis(Vector3.UP, s * PI / 2)
 		for e: Array in [[Vector3(30.4, 1.5, 1.2), Vector3(0, -0.25, 14.6), lacquer], [Vector3(28.2, 0.12, 0.14), Vector3(0, 0.5, 14.02), gold], [Vector3(30.5, 0.12, 0.14), Vector3(0, -0.6, 15.2), gold]]:
 			_box(e[0], b * e[1], e[2]).basis = b
+	for s in 4:
+		var strip := PlaneMesh.new()
+		strip.size = Vector2(30.4, 1.1)
+		var n := MeshInstance3D.new()
+		n.mesh = strip
+		n.material_override = inlay
+		n.basis = Basis(Vector3.UP, s * PI / 2)
+		n.position = n.basis * Vector3(0, 0.51, 14.65)
+		world.add_child(n)
 	# 中央計分儀
 	_box(Vector3(6.3, 0.3, 6.3), Vector3(0, 0.1, 0), gold)
 	_box(Vector3(6.1, 0.36, 6.1), Vector3(0, 0.11, 0), lacquer)
@@ -189,14 +208,15 @@ func _build_back() -> void:
 	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled;
 uniform sampler2D t : source_color, filter_linear_mipmap;
 void fragment() {
-	vec3 c = textureLod(t, vec2(UV.x, UV.y * 0.62), 3.2).rgb;
-	vec2 d = UV - vec2(0.5, 0.2);
-	ALBEDO = c * 0.5 * (1.0 - 0.55 * dot(d, d) * 2.0) + vec3(0.012, 0.004, 0.02);
+	vec3 c = textureLod(t, UV, 1.2).rgb;
+	vec3 halo = textureLod(t, UV, 4.5).rgb;
+	float tw = 0.92 + 0.08 * sin(TIME * 1.7 + UV.x * 9.0);
+	ALBEDO = c * 0.62 + halo * halo * 0.5 * tw;
 }"
 	var bm := ShaderMaterial.new()
 	bm.shader = sh
-	bm.set_shader_parameter("t", load("res://art/club.webp"))
-	_screen_quad(Rect2(-160, -40, 1600, 800), 110, bm)
+	bm.set_shader_parameter("t", load("res://art/lounge.webp"))
+	_screen_quad(Rect2(-60, -40, 1400, 933), 110, bm)
 	var ps := Shader.new()
 	ps.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never;
 uniform sampler2D t : source_color, filter_linear_mipmap;
@@ -392,9 +412,9 @@ func say(seat: int, text: String, time := 1.1) -> void:
 	bubbles[seat] = [text, time, 0.0]
 
 
-func speak(seat: int, text: String) -> void:
+func speak(seat: int, text: String, mood := 0) -> void:
 	if text != "":
-		lines[seat] = [text, 2.8]
+		lines[seat] = [text, 2.8, 0.0, mood]
 
 
 func _process(delta: float) -> void:
@@ -512,13 +532,14 @@ func _draw_console() -> void:
 func _draw_plate(s: int) -> void:
 	var r: Rect2 = PLATES[s]
 	var on: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
-	draw_style_box(Art.glass(on), r)
-	draw_rect(Rect2(r.position + Vector2(0, 10), Vector2(3, r.size.y - 20)), Color("ffc24a") if on else Color("6d6580"))
+	if on:
+		draw_style_box(Art.glass(true), r)
+	draw_style_box(_plate_on if on else _plate_off, r)
 	var f := Art.ui_font()
-	draw_string(Art.tile_font(), r.position + Vector2(16, 25), NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff4dc"))
+	draw_string(Art.tile_font(), r.position + Vector2(34, 25), NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff4dc"))
 	if s == g.dealer:
-		draw_style_box(Art.box(Color("b3262c"), 5), Rect2(r.position + Vector2(62, 9), Vector2(24, 20)))
-		draw_string(f, r.position + Vector2(62, 24), "莊", HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color.WHITE)
+		draw_style_box(Art.box(Color("b3262c"), 5), Rect2(r.position + Vector2(80, 9), Vector2(24, 20)))
+		draw_string(f, r.position + Vector2(80, 24), "莊", HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color.WHITE)
 	draw_string(f, r.position + Vector2(0, 26), str(g.players[s].score), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 19, GOLD)
 	if s > 0:
 		var a: int = Cast.affection[Cast.IDS[s]]
@@ -526,13 +547,13 @@ func _draw_plate(s: int) -> void:
 		var ratio := 1.0
 		if lv < 2:
 			ratio = float(a - Cast.THRESHOLDS[lv]) / (Cast.THRESHOLDS[lv + 1] - Cast.THRESHOLDS[lv])
-		var bar := Rect2(r.position + Vector2(16, 38), Vector2(r.size.x - 64, 5))
+		var bar := Rect2(r.position + Vector2(34, 38), Vector2(r.size.x - 94, 5))
 		draw_style_box(Art.box(Color(1, 1, 1, 0.12), 2), bar)
 		if ratio > 0:
 			draw_style_box(Art.box(Color("ff7fa8"), 2), Rect2(bar.position, Vector2(bar.size.x * ratio, 5)))
 		draw_string(f, r.position + Vector2(0, 45), "好感 %d" % a, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 11, Color("ffb3cb"))
 	else:
-		draw_string(f, r.position + Vector2(16, 45), WINDS[g.seat_of(0)] + "家", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("b8b0cc"))
+		draw_string(f, r.position + Vector2(34, 45), WINDS[g.seat_of(0)] + "家", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("b8b0cc"))
 
 
 func _draw_hints() -> void:
@@ -562,16 +583,22 @@ func _draw_hints() -> void:
 func _draw_line(s: int) -> void:
 	var t: String = lines[s][0]
 	var a := minf(1.0, lines[s][1] * 3)
-	var w := 36.0 + t.length() * 17
+	var w := (94.0 if s > 0 else 36.0) + t.length() * 17
 	var at: Vector2 = LINES_AT[s]
 	var r := Rect2(at - Vector2(w / 2, 20), Vector2(w, 40))
-	r.position.x = clampf(r.position.x, 12, 1268 - w)
+	r.position.x = clampf(r.position.x, 48, 1268 - w)
 	var sb: StyleBoxFlat = Art.box(Color("fffaf0"), 18).duplicate()
 	sb.bg_color.a = 0.95 * a
 	sb.shadow_color = Color(0, 0, 0, 0.35 * a)
 	sb.shadow_size = 8
 	draw_style_box(sb, r)
-	draw_string(Art.ui_font(), Vector2(r.position.x, at.y + 6), t, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Color(0.22, 0.12, 0.2, a))
+	var tx := r.position.x
+	if s > 0:
+		var fr := Rect2(r.position + Vector2(-34, -30), Vector2(92, 92))
+		draw_style_box(Art.box(Color("e2b660", a), 10), fr.grow(3))
+		Cast.draw_mood(self, s, lines[s][3], fr, Color(1, 1, 1, a))
+		tx += 58
+	draw_string(Art.ui_font(), Vector2(tx, at.y + 6), t, HORIZONTAL_ALIGNMENT_CENTER, r.end.x - tx, 16, Color(0.22, 0.12, 0.2, a))
 
 
 func _draw_bubble(s: int) -> void:
