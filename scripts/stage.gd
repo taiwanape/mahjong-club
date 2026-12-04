@@ -21,7 +21,7 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, custom_minimum_size)
 	draw_style_box(Art.box(Color("8e7853"), 6), r.grow(2))
 	if locked:
-		draw_rect(r, Color("102628"))
+		draw_rect(r, Color("6b2228"))
 		# 未解鎖:只露剪影
 		var o := Cast.cutout(seat, lv)
 		var src: Rect2 = o[1]
@@ -31,5 +31,5 @@ func _draw() -> void:
 	else:
 		Cast.draw_outfit(self, seat, lv, r)
 	if caption != "":
-		draw_rect(Rect2(0, r.size.y - 34, r.size.x, 34), Color("0a181bd0"))
+		draw_rect(Rect2(0, r.size.y - 34, r.size.x, 34), Color("3a1216d0"))
 		draw_string(Art.ui_font(), Vector2(0, r.size.y - 11), caption, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color("fff1d4"))

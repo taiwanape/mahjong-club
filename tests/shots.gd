@@ -52,7 +52,7 @@ func run() -> void:
 		await process_frame
 	await shot("1_menu")
 	var C: GDScript = load("res://scripts/cast.gd")
-	C.affection = {"mingzhu": 4, "yunfei": 0, "chenglan": 9}
+	C.affection = {"yijun": 4, "yating": 0, "xiaoqing": 9}
 	main._show_gallery()
 	await process_frame
 	await shot("8_gallery")

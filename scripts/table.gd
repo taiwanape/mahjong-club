@@ -13,7 +13,7 @@ const AI := preload("res://scripts/ai.gd")
 const Game := preload("res://scripts/game.gd")
 const NAMES := Cast.NAMES
 const WINDS := "東南西北"
-const BACKDROP := preload("res://art/rooftop/terrace.webp")
+const BACKDROP := preload("res://art/home/room.webp")
 const K := 0.34
 const FOV := 40.0
 const EYE := Vector3(0, 6.0, 8.6)
@@ -29,11 +29,14 @@ const HSTEP := 0.35 * 1.12
 const MSCALE := 0.9
 const HTILT := -0.42
 ## 對手:前臂靠在桌緣的位置(參考單位)與畫面高度
-const SEATS := [Vector3.ZERO, Vector3(2.35, 0.42, -4.12), Vector3(0, 0.42, -4.16), Vector3(-2.35, 0.42, -4.12)]
-const SEAT_H := 3.0
-const PLATES := [Rect2(16, 672, 176, 34), Rect2(1060, 236, 174, 34), Rect2(553, 8, 174, 34), Rect2(46, 236, 174, 34)]
-const BUBBLES := [Vector2(640, 470), Vector2(1000, 190), Vector2(640, 150), Vector2(280, 190)]
-const LINES_AT := [Vector2(640, 600), Vector2(1010, 96), Vector2(860, 70), Vector2(330, 96)]
+## 立繪的位置:對家在遠端桌後;左右兩家坐在桌子左右兩側外面,側身朝向桌子中間。
+const SEATS := [Vector3.ZERO, Vector3(HALF + 1.35, 0.0, -0.5), Vector3(0, 0.42, -4.16), Vector3(-HALF - 1.3, 0.0, -0.5)]
+## 立繪高度:對家(頭到前臂)、左右兩家(頭到膝蓋)
+const SEAT_H := 3.3
+const SIDE_H := 5.4
+const PLATES := [Rect2(16, 672, 176, 34), Rect2(1090, 430, 174, 34), Rect2(553, 8, 174, 34), Rect2(16, 430, 174, 34)]
+const BUBBLES := [Vector2(640, 470), Vector2(1010, 300), Vector2(640, 170), Vector2(270, 300)]
+const LINES_AT := [Vector2(640, 600), Vector2(930, 215), Vector2(860, 70), Vector2(340, 215)]
 const GOLD := Color("e8c078")
 
 var g: Game
@@ -98,11 +101,12 @@ func _build_world() -> void:
 	add_child(world)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0a181b")
+	env.background_color = Color("3a1216")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("f7e4cb")
-	env.ambient_light_energy = 0.34
+	env.ambient_light_energy = 0.36
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.9
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -117,7 +121,7 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58, -28, 0)
 	sun.light_color = Color("fff0d6")
-	sun.light_energy = 0.75
+	sun.light_energy = 0.68
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
 	sun.shadow_opacity = 0.55
@@ -130,19 +134,19 @@ func _build_world() -> void:
 	fill.light_energy = 0.22
 	world.add_child(fill)
 
-	# 背景:頂樓泳池
+	# 背景:午後客廳(稍微柔焦,讓牌桌和人物跳出來)
 	var bm := ShaderMaterial.new()
 	bm.shader = Shader.new()
 	bm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
 uniform sampler2D t : source_color, filter_linear_mipmap;
-void fragment() { vec3 c = textureLod(t, vec2(UV.x, 0.08 + UV.y * 0.84), 2.2).rgb; ALBEDO = c * mix(0.62, 0.38, UV.y); }"
+void fragment() { vec3 c = textureLod(t, UV, 1.1).rgb; ALBEDO = pow(c, vec3(1.12)) * mix(0.6, 0.42, UV.y); }"
 	bm.set_shader_parameter("t", BACKDROP)
 	_screen_quad(Rect2(-40, -40, 1360, 800), 250, bm)
 
 	# 牌桌:綠呢桌面、木框
-	var felt := _mat(load("res://art/rooftop/cloth.webp"), Color("2f6f69"), 0.95, Vector3(4, 4, 4))
-	var wood := _mat(load("res://art/rooftop/wood.webp"), Color("a8774c"), 0.45, Vector3(2.2, 0.6, 1))
-	var dark := _mat(load("res://art/rooftop/wood.webp"), Color("7a5236"), 0.55, Vector3(2.2, 0.6, 1))
+	var felt := _mat(load("res://art/home/cloth.webp"), Color("24603a"), 0.95, Vector3(4, 4, 4))
+	var wood := _mat(load("res://art/home/wood.webp"), Color("a0603a"), 0.4, Vector3(2.2, 0.6, 1))
+	var dark := _mat(load("res://art/home/wood.webp"), Color("6e3f24"), 0.5, Vector3(2.2, 0.6, 1))
 	_box(Vector3(HALF * 2, 0.06, HALF * 2), Vector3(0, -0.03, 0), felt)
 	for s in 4:
 		var b := Basis(Vector3.UP, s * PI / 2)
@@ -203,7 +207,7 @@ func _build_people() -> void:
 	var sh := Shader.new()
 	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_prepass_alpha;
 uniform sampler2D t : source_color, filter_linear_mipmap;
-uniform float lit = 1.0;
+uniform float lit = 0.84;
 void fragment() {
 	vec4 c = texture(t, UV);
 	ALBEDO = c.rgb * lit;
@@ -231,12 +235,13 @@ func _update_people() -> void:
 		var tex: Texture2D = Cast.seat_art(s, lv)
 		p[1].set_shader_parameter("t", tex)
 		var sz := tex.get_size()
-		(p[0].mesh as QuadMesh).size = Vector2(SEAT_H * sz.x / sz.y, SEAT_H) / K
+		var h: float = SIDE_H if Cast.SIDE[s] else SEAT_H
+		(p[0].mesh as QuadMesh).size = Vector2(h * sz.x / sz.y, h) / K
 
 
-## 每格:對手的呼吸、出牌時往前傾一下。
+## 每格:對手的呼吸、出牌時往桌子中間傾一下。
+## SEATS 是前臂碰到桌緣的那一點:對家在圖高 80%,左右兩家在 62%。
 func _animate_people() -> void:
-
 	for s in range(1, 4):
 		var p: Array = _people[s - 1]
 		var q: MeshInstance3D = p[0]
@@ -248,14 +253,17 @@ func _animate_people() -> void:
 				p[3] = -1.0
 		var breathe := sin(_time * 1.7 + s * 1.9) * 0.012
 		var base: Vector3 = SEATS[s]
-		# 直立的立牌(下半身自然藏在桌框後),只朝鏡頭稍微轉一點;
+		var side: bool = Cast.SIDE[s]
+		# 直立的立牌:對家只朝鏡頭稍微轉,左右兩家整片朝向鏡頭(圖本身就是側身);
 		# 鏡頭由上往下看會把立牌壓扁,高度補回來。
 		var dir := (cam.global_position * K - base)
-		var yaw := atan2(dir.x, dir.z) * 0.35
+		var yaw := atan2(dir.x, dir.z) * (1.0 if side else 0.35)
 		var squash := 1.0 / maxf(0.75, cos(atan2(dir.y, Vector2(dir.x, dir.z).length())))
 		var scale := 1.0 + breathe
 		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * squash, 1))
-		var center := base + Vector3(0, SEAT_H * 0.3 * scale * squash, lean)
+		var h: float = SIDE_H if side else SEAT_H
+		var center := base + Vector3(0, h * (0.12 if side else 0.3) * scale * squash, 0)
+		center += Vector3(-signf(base.x) * lean, 0, 0) if side else Vector3(0, 0, lean)
 		q.transform = Transform3D(basis, center / K)
 
 
@@ -542,7 +550,7 @@ func _process(delta: float) -> void:
 		for s in range(1, 4):
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 			var p: Array = _people[s - 1]
-			p[2] = lerpf(p[2], 1.05 if active or lines.has(s) else 0.95, 1.0 - exp(-delta * 6))
+			p[2] = lerpf(p[2], 0.9 if active or lines.has(s) else 0.8, 1.0 - exp(-delta * 6))
 			p[1].set_shader_parameter("lit", p[2])
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 0.42 / K + sin(_time * 5) * 0.14, 0)
@@ -615,7 +623,7 @@ func _draw_plate(s: int) -> void:
 	var on: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 	var f := Art.ui_font()
 	var ink := Color("1d1a12") if on else Art.UI_PAPER
-	draw_style_box(Art.card(Art.UI_GOLD if on else Color("0e2326d9"), Color("fbe4b8") if on else Color("8e7853b0"), 6), r)
+	draw_style_box(Art.card(Art.UI_GOLD if on else Color("5a1d22d9"), Color("fbe4b8") if on else Color("8e7853b0"), 6), r)
 	draw_string(f, r.position + Vector2(12, 23), WINDS[g.seat_of(s)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink if on else Art.UI_GOLD)
 	draw_string(f, r.position + Vector2(36, 23), NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
 	var x := 36.0 + f.get_string_size(NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6
@@ -638,18 +646,18 @@ func _draw_plate(s: int) -> void:
 ## 左上標誌與上方局況。
 func _draw_header() -> void:
 	var f := Art.ui_font()
-	draw_style_box(Art.card(Color("0a181bd9"), Color("8e7853"), 8), Rect2(16, 14, 40, 40))
+	draw_style_box(Art.card(Color("3a1216d9"), Color("8e7853"), 8), Rect2(16, 14, 40, 40))
 	draw_string(Art.tile_font(), Vector2(16, 44), "雀", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Art.UI_GOLD)
 	draw_string_outline(Art.tile_font(), Vector2(66, 36), "夜雀麻將", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.55))
 	draw_string(Art.tile_font(), Vector2(66, 36), "夜雀麻將", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Art.UI_PAPER)
-	draw_string_outline(f, Vector2(67, 54), "頂樓泳池 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
-	draw_string(f, Vector2(67, 54), "頂樓泳池 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_DIM)
+	draw_string_outline(f, Vector2(67, 54), "午後客廳 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
+	draw_string(f, Vector2(67, 54), "午後客廳 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_DIM)
 	var t := "%s%s局 · 餘 %d 張" % [WINDS[g.round_wind % 4], "一二三四"[(g.dealer - g.first_dealer + 4) % 4], g.tiles_left()]
 	if g.streak > 0:
 		t += " · 連莊 %d" % g.streak
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 32
 	var r := Rect2(1048 - w, 16, w, 30)
-	draw_style_box(Art.card(Color("0e2326d9"), Color("8e7853b0"), 6), r)
+	draw_style_box(Art.card(Color("5a1d22d9"), Color("8e7853b0"), 6), r)
 	draw_string(f, r.position + Vector2(0, 21), t, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Art.UI_PAPER)
 
 func _draw_hints() -> void:

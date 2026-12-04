@@ -9,11 +9,11 @@ const RED := Color("b8231f")
 const GREEN := Color("146b3f")
 const BLUE := Color("1c3f8f")
 const INK := Color("1d1d22")
-## 介面配色(夜青、金、紙白)
+## 介面配色(酒紅、金、紙白)
 const UI_GOLD := Color("e8bb79")
 const UI_PAPER := Color("fff1d4")
-const UI_DIM := Color("b7c8c4")
-const UI_NIGHT := Color("0a181b")
+const UI_DIM := Color("f0d9b5")
+const UI_NIGHT := Color("3a1216")
 
 const Cast := preload("res://scripts/cast.gd")
 
@@ -101,7 +101,7 @@ static func face_only(ci: CanvasItem, xf: Transform2D, kind: int) -> void:
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## 扁平卡片:深青底、細框。
+## 扁平卡片:酒紅底、細框。
 static func card(fill: Color, border: Color, radius := 8, bw := 1) -> StyleBoxFlat:
 	return box(fill, radius, border, bw)
 
@@ -110,9 +110,9 @@ static func glass(on := false) -> StyleBoxFlat:
 	var key := ["glass", on]
 	if not _boxes.has(key):
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color("0e2326e6")
+		s.bg_color = Color("5a1d22e6")
 		s.set_corner_radius_all(8)
-		s.border_color = UI_GOLD if on else Color("406060")
+		s.border_color = UI_GOLD if on else Color("c79a55")
 		s.set_border_width_all(1)
 		_boxes[key] = s
 	return _boxes[key]

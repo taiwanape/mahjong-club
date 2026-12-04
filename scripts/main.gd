@@ -131,8 +131,8 @@ func _make_theme() -> Theme:
 		s.content_margin_top = 4
 		s.content_margin_bottom = 4
 		return s
-	t.set_stylebox("normal", "Button", mk.call(Color("102628"), Color("406060")))
-	t.set_stylebox("hover", "Button", mk.call(Color("183437"), Color("5d8480")))
+	t.set_stylebox("normal", "Button", mk.call(Color("6b2228"), Color("c79a55")))
+	t.set_stylebox("hover", "Button", mk.call(Color("8a2e33"), Color("e2b660")))
 	t.set_stylebox("pressed", "Button", mk.call(Art.UI_GOLD, Color("fbe4b8")))
 	t.set_stylebox("hover_pressed", "Button", mk.call(Color("efc88e"), Color("fbe4b8")))
 	t.set_color("font_pressed_color", "Button", Color("1d1a12"))
@@ -172,7 +172,7 @@ func _dialog(dim := 0.55) -> VBoxContainer:
 	center.size = Vector2(1280, 720)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = Art.card(Color("0e2326f2"), Color("8e7853"), 14).duplicate()
+	var sb: StyleBoxFlat = Art.card(Color("5a1d22f2"), Color("8e7853"), 14).duplicate()
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 24
 	sb.set_content_margin_all(26)
@@ -243,7 +243,7 @@ func show_menu() -> void:
 		b.custom_minimum_size.y = 52
 		b.add_theme_font_size_override("font_size", 19)
 		v.add_child(b)
-	v.add_child(_label("十六張 · 底 %d / 台 %d · 手機請橫放" % [Game.BASE, Game.PER_TAI], 14, Art.UI_DIM))
+	v.add_child(_label("十六張 · 底 %d / 台 %d · 手機請橫放" % [Game.BASE, Game.PER_TAI], 14, Color("8a5a3a")))
 
 
 func _show_settings() -> void:
