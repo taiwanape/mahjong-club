@@ -4,7 +4,7 @@ extends Control
 const Art := preload("res://scripts/tile_art.gd")
 const Cast := preload("res://scripts/cast.gd")
 const LOGO := preload("res://art/logo.webp")
-const BG := preload("res://art/club.webp")
+const BG := preload("res://art/lounge.webp")
 
 var _t := 0.0
 var _m := Vector2.ZERO

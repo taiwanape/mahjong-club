@@ -10,10 +10,6 @@ const CutIn := preload("res://scripts/cutin.gd")
 const Cover := preload("res://scripts/cover.gd")
 const ActionButton := preload("res://scripts/action_button.gd")
 const Cast := preload("res://scripts/cast.gd")
-const TexBox := preload("res://scripts/tex_box.gd")
-const PANEL := preload("res://art/panel.webp")
-const BTN_RED := preload("res://art/btn_red.webp")
-const BTN_DARK := preload("res://art/btn_dark.webp")
 const Stage := preload("res://scripts/stage.gd")
 static var age_ok := false
 const Scorer := preload("res://scripts/scorer.gd")
@@ -90,7 +86,7 @@ func _age_gate() -> void:
 	_make_backdrop()
 	var v := _dialog(0.6)
 	v.custom_minimum_size.x = 460
-	v.add_child(_label("成年人限定", 40, Color("ffdf8f")))
+	v.add_child(_label("成年人限定", 40, Art.UI_GOLD))
 	v.add_child(_label("本遊戲含成熟、曖昧的內容(無裸露)。\n角色均為虛構成年人。\n未滿 18 歲請離開。", 18))
 	var enter := _button("我已滿 18 歲,進入", func() -> void:
 		age_ok = true
@@ -128,16 +124,21 @@ func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = Art.ui_font()
 	t.default_font_size = 18
-	var mk := func(tx: Texture2D, m: Color) -> StyleBox:
-		return TexBox.make(tx, Vector2(112, 0), 0, 16, m)
-	for e: Array in [["normal", BTN_DARK, Color.WHITE], ["hover", BTN_DARK, Color(1.5, 1.4, 1.5)], ["pressed", BTN_RED, Color.WHITE], ["hover_pressed", BTN_RED, Color(1.2, 1.15, 1.15)]]:
-		var sb: StyleBox = mk.call(e[1], e[2])
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		t.set_stylebox(e[0], "Button", sb)
-	t.set_color("font_pressed_color", "Button", Color("fff0c8"))
-	t.set_color("font_hover_pressed_color", "Button", Color("fff0c8"))
-	t.set_color("font_color", "Button", Color("e8e0f0"))
+	var mk := func(c: Color, b: Color) -> StyleBoxFlat:
+		var s: StyleBoxFlat = Art.card(c, b, 8).duplicate()
+		s.content_margin_left = 16
+		s.content_margin_right = 16
+		s.content_margin_top = 4
+		s.content_margin_bottom = 4
+		return s
+	t.set_stylebox("normal", "Button", mk.call(Color("102628"), Color("406060")))
+	t.set_stylebox("hover", "Button", mk.call(Color("183437"), Color("5d8480")))
+	t.set_stylebox("pressed", "Button", mk.call(Art.UI_GOLD, Color("fbe4b8")))
+	t.set_stylebox("hover_pressed", "Button", mk.call(Color("efc88e"), Color("fbe4b8")))
+	t.set_color("font_pressed_color", "Button", Color("1d1a12"))
+	t.set_color("font_hover_pressed_color", "Button", Color("1d1a12"))
+	t.set_color("font_color", "Button", Art.UI_PAPER)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	return t
 
@@ -164,14 +165,17 @@ func _label(text: String, size_: int, color := Color.WHITE) -> Label:
 func _dialog(dim := 0.55) -> VBoxContainer:
 	_close_overlay()
 	overlay = ColorRect.new()
-	overlay.color = Color(0.02, 0.0, 0.04, dim)
+	overlay.color = Color(0.0, 0.03, 0.04, dim)
 	overlay.size = Vector2(1280, 720)
 	add_child(overlay)
 	var center := CenterContainer.new()
 	center.size = Vector2(1280, 720)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	var sb := TexBox.make(PANEL, Vector2(160, 160), 0.42, 44)
+	var sb: StyleBoxFlat = Art.card(Color("0e2326f2"), Color("8e7853"), 14).duplicate()
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 24
+	sb.set_content_margin_all(26)
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
 	var v := VBoxContainer.new()
@@ -239,7 +243,7 @@ func show_menu() -> void:
 		b.custom_minimum_size.y = 52
 		b.add_theme_font_size_override("font_size", 19)
 		v.add_child(b)
-	v.add_child(_label("十六張 · 底 %d / 台 %d · 手機請橫放" % [Game.BASE, Game.PER_TAI], 14, Color("a99fbd")))
+	v.add_child(_label("十六張 · 底 %d / 台 %d · 手機請橫放" % [Game.BASE, Game.PER_TAI], 14, Art.UI_DIM))
 
 
 func _show_settings() -> void:
@@ -267,8 +271,8 @@ func _show_gallery() -> void:
 		var info := VBoxContainer.new()
 		info.custom_minimum_size.x = 200
 		info.alignment = BoxContainer.ALIGNMENT_CENTER
-		info.add_child(_label(Cast.NAMES[s], 26, Color("ffdf8f")))
-		info.add_child(_label(Cast.TITLES[s], 15, Color("cdb6d8")))
+		info.add_child(_label(Cast.NAMES[s], 26, Art.UI_GOLD))
+		info.add_child(_label(Cast.TITLES[s], 15, Art.UI_DIM))
 		var a: int = Cast.affection[Cast.IDS[s]]
 		info.add_child(_label("好感度 %d" % a, 18))
 		row.add_child(info)
@@ -298,7 +302,7 @@ func _show_outfit(s: int, lv: int, back: Callable, title := "") -> void:
 	info.add_theme_constant_override("separation", 18)
 	if title != "":
 		info.add_child(_label(title, 30, Color("ff9ec0")))
-	info.add_child(_label(Cast.NAMES[s], 44, Color("ffdf8f")))
+	info.add_child(_label(Cast.NAMES[s], 44, Art.UI_GOLD))
 	info.add_child(_label(Cast.OUTFITS[s][lv], 24))
 	var says: String = Cast.LINES[Cast.IDS[s]].unlock[lv]
 	if says == "":
@@ -506,9 +510,13 @@ func _add_action(text: String, act: Dictionary, _hot := false) -> void:
 
 
 func _make_hot(b: Button) -> void:
-	for e: Array in [["normal", Color.WHITE], ["hover", Color(1.25, 1.2, 1.15)], ["pressed", Color(0.8, 0.8, 0.8)]]:
-		b.add_theme_stylebox_override(e[0], TexBox.make(BTN_RED, Vector2(112, 0), 0, 4, e[1]))
-	b.add_theme_color_override("font_color", Color("ffeec4"))
+	for e: Array in [["normal", Art.UI_GOLD], ["hover", Color("efc88e")], ["pressed", Color("d8a860")]]:
+		var s: StyleBoxFlat = theme.get_stylebox("normal", "Button").duplicate()
+		s.bg_color = e[1]
+		s.border_color = Color("fbe4b8")
+		b.add_theme_stylebox_override(e[0], s)
+	for n in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(n, Color("1d1a12"))
 
 
 func _await_human() -> Dictionary:
@@ -532,8 +540,8 @@ func _show_result() -> void:
 	var v := _dialog()
 	v.custom_minimum_size.x = 620
 	if r.type == "draw":
-		v.add_child(_label("流局", 40, Color("f1dca6")))
-		v.add_child(_label("牌已摸完,莊家連莊", 18, Color("cdb6d8")))
+		v.add_child(_label("流局", 40, Art.UI_PAPER))
+		v.add_child(_label("牌已摸完,莊家連莊", 18, Art.UI_DIM))
 	else:
 		var how := "自摸" if r.loser < 0 else "胡 %s 打出的 %s" % [Table.NAMES[r.loser], Rules.tile_name(r.kind)]
 		if r.winner > 0:
@@ -546,7 +554,7 @@ func _show_result() -> void:
 		head.add_theme_constant_override("separation", 20)
 		if r.winner == 0:
 			head.add_child(Face.new(0, 72))
-		head.add_child(_label("%s %s" % [Table.NAMES[r.winner], how], 32, Color("f1dca6")))
+		head.add_child(_label("%s %s" % [Table.NAMES[r.winner], how], 32, Art.UI_PAPER))
 		v.add_child(_centered(head))
 		var p: Dictionary = g.players[r.winner]
 		var strip := TileStrip.new()
@@ -575,7 +583,7 @@ func _show_result() -> void:
 		for e: Array in r.tai:
 			grid.add_child(_label("%s  %d 台" % e, 20))
 		v.add_child(_centered(grid))
-		v.add_child(_label("共 %d 台" % r.total + ("　" + r.note if r.note != "" else ""), 24, Color("ffc84a")))
+		v.add_child(_label("共 %d 台" % r.total + ("　" + r.note if r.note != "" else ""), 24, Art.UI_GOLD))
 	var scores := GridContainer.new()
 	scores.columns = 4
 	scores.add_theme_constant_override("h_separation", 40)
@@ -583,7 +591,7 @@ func _show_result() -> void:
 		var d: int = r.delta[q]
 		var box := VBoxContainer.new()
 		box.add_child(_centered(Face.new(q, 56)))
-		box.add_child(_label(Table.NAMES[q], 18, Color("f1dca6")))
+		box.add_child(_label(Table.NAMES[q], 18, Art.UI_PAPER))
 		box.add_child(_label("%+d" % d if d != 0 else "—", 22, Color("ff8a7a") if d < 0 else Color("8ff0a8")))
 		box.add_child(_label(str(g.players[q].score), 18))
 		scores.add_child(box)
@@ -612,7 +620,7 @@ func _centered(c: Control) -> CenterContainer:
 func _show_final() -> void:
 	var v := _dialog()
 	v.custom_minimum_size.x = 420
-	v.add_child(_label("終局", 42, Color("f1dca6")))
+	v.add_child(_label("終局", 42, Art.UI_PAPER))
 	var order := [0, 1, 2, 3]
 	order.sort_custom(func(a: int, b: int) -> bool: return g.players[a].score > g.players[b].score)
 	for i in 4:
@@ -622,7 +630,7 @@ func _show_final() -> void:
 		row.add_theme_constant_override("separation", 18)
 		row.add_child(Face.new(q, 64))
 		v.add_child(_centered(row))
-		row.add_child(_label("第 %d 名　%s　%d(%+d)" % [i + 1, Table.NAMES[q], s, s - Game.START_SCORE], 24, Color("ffc84a") if q == 0 else Color.WHITE))
+		row.add_child(_label("第 %d 名　%s　%d(%+d)" % [i + 1, Table.NAMES[q], s, s - Game.START_SCORE], 24, Art.UI_GOLD if q == 0 else Color.WHITE))
 	if order[0] == 0:
 		var best := 1
 		for s in range(2, 4):

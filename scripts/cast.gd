@@ -16,6 +16,7 @@ const SAVE := "user://club_save.json"
 const SHEETS := [null, preload("res://art/manli.webp"), preload("res://art/ruolan.webp"), preload("res://art/weian.webp")]
 const CUTS := [null, preload("res://art/manli_cut.webp"), preload("res://art/ruolan_cut.webp"), preload("res://art/weian_cut.webp")]
 const FACES := [null, preload("res://art/manli_face.webp"), preload("res://art/ruolan_face.webp"), preload("res://art/weian_face.webp")]
+const SEAT_ART := [null, preload("res://art/manli_seat.webp"), preload("res://art/ruolan_seat.webp"), preload("res://art/weian_seat.webp")]
 const PLAYER := preload("res://art/portraits.webp")
 const OUTFITS := [[], ["酒紅旗袍", "鎏金晚裝", "池畔時光"], ["黑色西裝", "翡翠絲絨", "月夜睡袍"], ["流蘇舞衣", "紫夜禮服", "池畔白衫"]]
 
@@ -157,6 +158,26 @@ static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := 
 	ci.draw_texture_rect_region(o[0], rect, src, mod)
 
 
+## 牌桌坐姿 [Texture2D, Rect2]。
+static func seat_art(seat: int, lv: int) -> Array:
+	var t: Texture2D = SEAT_ART[seat]
+	var w := t.get_width() / 3.0
+	return [t, Rect2(w * lv, 0, w, t.get_height())]
+
+
+## 牌桌動態影片:key 為造型等級("0"~"2")或 "act"。custom/{id}_seat_{key}.ogv 可覆蓋。
+static func seat_video(seat: int, key: String) -> VideoStream:
+	var name := "%s_%s" % [IDS[seat], key]
+	var p := _custom(IDS[seat] + "_seat_" + key, ["ogv"])
+	if p == "":
+		p = "res://video/%s.ogv" % name
+		if not ResourceLoader.exists(p) and not FileAccess.file_exists(p):
+			return null
+	var v := VideoStreamTheora.new()
+	v.file = p
+	return v
+
+
 ## 表情頭像:0 開心、1 驚訝、2 不服。
 static func draw_mood(ci: CanvasItem, seat: int, mood: int, rect: Rect2, mod := Color.WHITE) -> void:
 	var t: Texture2D = FACES[seat]
@@ -170,11 +191,9 @@ static func draw_face(ci: CanvasItem, seat: int, rect: Rect2, mod := Color.WHITE
 		var c := PLAYER.get_size() / 2.0
 		ci.draw_texture_rect_region(PLAYER, rect, Rect2(Vector2(4, 4), c - Vector2(8, 8)), mod)
 		return
-	var o := outfit(seat, level(seat))
-	var src: Rect2 = o[1]
-	var s := minf(src.size.x * 0.62, src.size.y * 0.4)
-	var at := src.position + Vector2((src.size.x - s) / 2, clampf(src.size.y * 0.155 - s * 0.5, 0, src.size.y))
-	ci.draw_texture_rect_region(o[0], rect, Rect2(at, Vector2(s, s)), mod)
+	var t: Texture2D = FACES[seat]
+	var w := t.get_width() / 3.0
+	ci.draw_texture_rect_region(t, rect, Rect2(w * 0.12, 0, w * 0.76, w * 0.76), mod)
 
 
 static func voice(seat: int, key: String) -> AudioStream:

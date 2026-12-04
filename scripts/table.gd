@@ -11,12 +11,16 @@ const AI := preload("res://scripts/ai.gd")
 const Game := preload("res://scripts/game.gd")
 const NAMES := ["你", "曼麗", "若蘭", "薇安"]
 const WINDS := "東南西北"
-const PLATES := [Rect2(24, 556, 188, 54), Rect2(1080, 300, 188, 54), Rect2(752, 30, 188, 54), Rect2(12, 300, 188, 54)]
+const PLATES := [Rect2(536, 668, 208, 40), Rect2(1060, 470, 200, 44), Rect2(540, 300, 200, 44), Rect2(20, 470, 200, 44)]
 const BUBBLES := [Vector2(640, 520), Vector2(1010, 250), Vector2(640, 190), Vector2(270, 250)]
 const LINES_AT := [Vector2(640, 570), Vector2(890, 215), Vector2(460, 100), Vector2(380, 215)]
 const TexBox := preload("res://scripts/tex_box.gd")
 const PLATE := preload("res://art/plate.webp")
-const FOV := 38.0
+const FOV := 42.0
+## 角色畫面位置(4:3)。1 右、2 對家、3 左
+const SEATS := [Rect2(), Rect2(770, 96, 600, 450), Rect2(400, 6, 480, 360), Rect2(-90, 96, 600, 450)]
+const HSTEP := 1.12
+const HSCALE := 1.08
 const GOLD := Color("e8c078")
 
 var g: Game
@@ -97,7 +101,7 @@ func _build_world() -> void:
 	cam.fov = FOV
 	cam.far = 200
 	world.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 17.8, 28), Vector3(0, 0, -0.75))
+	cam.look_at_from_position(Vector3(0, 13.2, 25.5), Vector3(0, 0, 2.4))
 	cam.make_current()
 
 	var sun := DirectionalLight3D.new()
@@ -149,8 +153,7 @@ func _build_world() -> void:
 		n.position = n.basis * Vector3(0, 0.51, 14.65)
 		world.add_child(n)
 	# 中央計分儀
-	_box(Vector3(6.3, 0.3, 6.3), Vector3(0, 0.1, 0), gold)
-	_box(Vector3(6.1, 0.36, 6.1), Vector3(0, 0.11, 0), lacquer)
+
 	_console_vp = SubViewport.new()
 	_console_vp.size = Vector2i(400, 400)
 	_console_vp.size_2d_override = Vector2i(768, 768)
@@ -171,6 +174,7 @@ func _build_world() -> void:
 	sm.albedo_texture = _console_vp.get_texture()
 	sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	screen.material_override = sm
+	screen.visible = false
 	world.add_child(screen)
 	# 最後一張打出牌的標記
 	var pm := PrismMesh.new()
@@ -208,40 +212,93 @@ func _build_back() -> void:
 	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled;
 uniform sampler2D t : source_color, filter_linear_mipmap;
 void fragment() {
-	vec3 c = textureLod(t, UV, 1.2).rgb;
+	vec3 c = textureLod(t, UV, 0.6).rgb;
 	vec3 halo = textureLod(t, UV, 4.5).rgb;
-	float tw = 0.92 + 0.08 * sin(TIME * 1.7 + UV.x * 9.0);
-	ALBEDO = c * 0.62 + halo * halo * 0.5 * tw;
+	float tw = 0.94 + 0.06 * sin(TIME * 1.7 + UV.x * 9.0);
+	ALBEDO = c * 0.9 + halo * halo * 0.35 * tw;
 }"
 	var bm := ShaderMaterial.new()
 	bm.shader = sh
 	bm.set_shader_parameter("t", load("res://art/lounge.webp"))
-	_screen_quad(Rect2(-60, -40, 1400, 933), 110, bm)
+	_screen_quad(Rect2(-80, -60, 1440, 810), 110, bm)
+	# 角色:洋紅去背(影片)或已去背靜態圖。左右兩位疊在牌桌上,對家在桌後。
 	var ps := Shader.new()
 	ps.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never;
-uniform sampler2D t : source_color, filter_linear_mipmap;
+uniform sampler2D t : source_color, filter_linear;
 uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0);
-uniform float lit = 0.75;
+uniform float lit = 1.0;
+uniform bool keyed = false;
+uniform float fade = 0.0;
 void fragment() {
 	vec4 c = texture(t, region.xy + UV * region.zw);
+	if (keyed) {
+		float k = min(c.r, c.b) - c.g;
+		c.a = 1.0 - smoothstep(0.12, 0.3, k);
+		c.rb -= max(k, 0.0) * 0.9;
+	}
 	ALBEDO = c.rgb * lit;
-	ALPHA = c.a * smoothstep(1.0, 0.8, UV.y);
+	ALPHA = c.a * (1.0 - smoothstep(1.0 - fade, 1.0, UV.y));
 }"
-	for r: Rect2 in [Rect2(974, 48, 290, 580), Rect2(520, -2, 244, 488), Rect2(16, 48, 290, 580)]:
+	var ontop := Shader.new()
+	ontop.code = ps.code.replace("depth_draw_never;", "depth_draw_never, depth_test_disabled;")
+	for s in range(1, 4):
 		var m := ShaderMaterial.new()
-		m.shader = ps
-		_people.append([_screen_quad(r, 90, m), m, 0.75])
+		m.shader = ontop if s != 2 else ps
+		m.render_priority = 10 if s != 2 else 0
+		m.set_shader_parameter("fade", 0.22 if s != 2 else 0.0)
+		var vp := VideoStreamPlayer.new()
+		vp.size = Vector2(2, 2)
+		vp.self_modulate.a = 0
+		vp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(vp)
+		vp.finished.connect(_idle.bind(s))
+		_people.append([_screen_quad(SEATS[s], 30 if s != 2 else 95, m), m, 1.0, vp, -1])
 
 
 func _update_people() -> void:
 	for s in range(1, 4):
-		var o := Cast.cutout(s, Cast.level(s))
+		var p: Array = _people[s - 1]
+		var lv := Cast.level(s)
+		if p[4] != lv:
+			p[4] = lv
+			_idle(s)
+
+
+## 播待機循環;沒有影片時用靜態坐姿。
+func _idle(s: int) -> void:
+	var p: Array = _people[s - 1]
+	var v := Cast.seat_video(s, str(p[4]))
+	_show_video(s, v, true)
+
+
+## 出牌動作。
+func act(s: int) -> void:
+	if s > 0 and s < 4:
+		var v := Cast.seat_video(s, "act")
+		if v:
+			_show_video(s, v, false)
+
+
+func _show_video(s: int, v: VideoStream, loop: bool) -> void:
+	var p: Array = _people[s - 1]
+	var m: ShaderMaterial = p[1]
+	var vp: VideoStreamPlayer = p[3]
+	if v == null or OS.has_feature("no_video"):
+		var o := Cast.seat_art(s, p[4])
 		var tex: Texture2D = o[0]
 		var r: Rect2 = o[1]
 		var sz := tex.get_size()
-		_people[s - 1][1].set_shader_parameter("t", tex)
-		_people[s - 1][1].set_shader_parameter("region", Vector4(r.position.x / sz.x, r.position.y / sz.y, r.size.x / sz.x, r.size.y / sz.y))
-
+		vp.stop()
+		m.set_shader_parameter("t", tex)
+		m.set_shader_parameter("keyed", false)
+		m.set_shader_parameter("region", Vector4(r.position.x / sz.x, r.position.y / sz.y, r.size.x / sz.x, r.size.y / sz.y))
+		return
+	vp.stream = v
+	vp.loop = loop
+	vp.play()
+	m.set_shader_parameter("t", vp.get_video_texture())
+	m.set_shader_parameter("keyed", true)
+	m.set_shader_parameter("region", Vector4(0, 0, 1, 1))
 
 # ------------------------------------------------------------ 牌的擺放
 
@@ -282,7 +339,8 @@ func _layout() -> Dictionary:
 		if s == 0:
 			var h := display_hand()
 			var seen := {}
-			x = -11.4
+			x = _hand_x0()
+			ms = 0.95
 			for i in h.size():
 				if i == h.size() - 1 and h.size() % 3 == 2:
 					x += 0.35
@@ -296,8 +354,8 @@ func _layout() -> Dictionary:
 				elif interactive and h[i] == suggested:
 					mark = 1
 				var b := _hand_basis()
-				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, Vector3(x, 1.0, 12.6) + b.y * up, b, 1.22), mark]
-				x += 1.26
+				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, Vector3(x, 1.0, 12.6) + b.y * up, b, HSCALE), mark]
+				x += HSTEP
 			x += 0.1
 		else:
 			var reveal := g.phase == Game.END
@@ -384,6 +442,7 @@ func fly(seat: int, kind: int) -> void:
 		if _tiles.has(key):
 			from = _tiles[key].node.transform
 	_fly = {"seat": seat, "from": from}
+	act(seat)
 
 
 func refresh() -> void:
@@ -448,9 +507,8 @@ func _process(delta: float) -> void:
 		for s in range(1, 4):
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 			var p: Array = _people[s - 1]
-			p[2] = lerpf(p[2], 1.08 if active or lines.has(s) else 0.7, 1.0 - exp(-delta * 6))
+			p[2] = lerpf(p[2], 1.08 if active or lines.has(s) else 0.88, 1.0 - exp(-delta * 6))
 			p[1].set_shader_parameter("lit", p[2])
-			p[0].scale = Vector3.ONE * (1.0 + sin(_time * 1.3 + s * 2.1) * 0.006)
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 1.25 + sin(_time * 5) * 0.14, 0)
 
@@ -459,8 +517,15 @@ func _process(delta: float) -> void:
 
 func tile_point(i: int) -> Vector2:
 	var h := display_hand()
-	var x := -11.4 + i * 1.26 + (0.35 if i == h.size() - 1 and h.size() % 3 == 2 else 0.0)
+	var x := _hand_x0() + i * HSTEP + (0.35 if i == h.size() - 1 and h.size() % 3 == 2 else 0.0)
 	return cam.unproject_position(Vector3(x, 1.0, 12.6))
+
+
+## 手牌加副露整排置中的起點。
+func _hand_x0() -> float:
+	var n := display_hand().size()
+	var w: float = n * HSTEP + 0.45 + g.players[0].melds.size() * (3 * 0.95 * 1.04 + 0.22)
+	return -w / 2 + HSTEP / 2
 
 
 func _hit(pos: Vector2) -> int:
@@ -494,6 +559,7 @@ func _gui_input(e: InputEvent) -> void:
 func _draw() -> void:
 	if g == null:
 		return
+	_draw_header()
 	for s in 4:
 		_draw_plate(s)
 	if g.phase != Game.END:
@@ -532,29 +598,44 @@ func _draw_console() -> void:
 func _draw_plate(s: int) -> void:
 	var r: Rect2 = PLATES[s]
 	var on: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
-	if on:
-		draw_style_box(Art.glass(true), r)
-	draw_style_box(_plate_on if on else _plate_off, r)
 	var f := Art.ui_font()
-	draw_string(Art.tile_font(), r.position + Vector2(34, 25), NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff4dc"))
+	var ink := Color("1d1a12") if on else Art.UI_PAPER
+	draw_style_box(Art.card(Art.UI_GOLD if on else Color("0e2326d9"), Color("fbe4b8") if on else Color("8e7853b0"), 6), r)
+	draw_string(f, r.position + Vector2(12, 23), WINDS[g.seat_of(s)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink if on else Art.UI_GOLD)
+	draw_string(f, r.position + Vector2(36, 23), NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ink)
+	var x := 36.0 + f.get_string_size(NAMES[s], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 6
 	if s == g.dealer:
-		draw_style_box(Art.box(Color("b3262c"), 5), Rect2(r.position + Vector2(80, 9), Vector2(24, 20)))
-		draw_string(f, r.position + Vector2(80, 24), "莊", HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color.WHITE)
-	draw_string(f, r.position + Vector2(0, 26), str(g.players[s].score), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 14, 19, GOLD)
+		draw_style_box(Art.box(Color("b3262c"), 4), Rect2(r.position + Vector2(x, 7), Vector2(20, 20)))
+		draw_string(f, r.position + Vector2(x, 22), "莊", HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Color.WHITE)
+	draw_string(f, r.position + Vector2(0, 23), str(g.players[s].score), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 16, ink)
 	if s > 0:
 		var a: int = Cast.affection[Cast.IDS[s]]
 		var lv := Cast.level(s)
 		var ratio := 1.0
 		if lv < 2:
 			ratio = float(a - Cast.THRESHOLDS[lv]) / (Cast.THRESHOLDS[lv + 1] - Cast.THRESHOLDS[lv])
-		var bar := Rect2(r.position + Vector2(34, 38), Vector2(r.size.x - 94, 5))
-		draw_style_box(Art.box(Color(1, 1, 1, 0.12), 2), bar)
+		var bar := Rect2(r.position + Vector2(12, r.size.y - 9), Vector2(r.size.x - 24, 3))
+		draw_style_box(Art.box(Color(1, 1, 1, 0.15), 1), bar)
 		if ratio > 0:
-			draw_style_box(Art.box(Color("ff7fa8"), 2), Rect2(bar.position, Vector2(bar.size.x * ratio, 5)))
-		draw_string(f, r.position + Vector2(0, 45), "好感 %d" % a, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 12, 11, Color("ffb3cb"))
-	else:
-		draw_string(f, r.position + Vector2(34, 45), WINDS[g.seat_of(0)] + "家", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("b8b0cc"))
+			draw_style_box(Art.box(Color("ff8fb0"), 1), Rect2(bar.position, Vector2(bar.size.x * ratio, 3)))
 
+
+## 左上標誌與上方局況。
+func _draw_header() -> void:
+	var f := Art.ui_font()
+	draw_style_box(Art.card(Color("0a181bd9"), Color("8e7853"), 8), Rect2(16, 14, 40, 40))
+	draw_string(Art.tile_font(), Vector2(16, 44), "夜", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Art.UI_GOLD)
+	draw_string_outline(Art.tile_font(), Vector2(66, 36), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.55))
+	draw_string(Art.tile_font(), Vector2(66, 36), "夜上海", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Art.UI_PAPER)
+	draw_string_outline(f, Vector2(67, 54), "麻將會所 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
+	draw_string(f, Vector2(67, 54), "麻將會所 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_DIM)
+	var t := "%s%s局 · 餘 %d 張" % [WINDS[g.round_wind % 4], "一二三四"[(g.dealer - g.first_dealer + 4) % 4], g.tiles_left()]
+	if g.streak > 0:
+		t += " · 連莊 %d" % g.streak
+	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 32
+	var r := Rect2(640 - w / 2, 14, w, 30)
+	draw_style_box(Art.card(Color("0e2326d9"), Color("8e7853b0"), 6), r)
+	draw_string(f, r.position + Vector2(0, 21), t, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Art.UI_PAPER)
 
 func _draw_hints() -> void:
 	var key := [hover if interactive else -1, g.players[0].hand.hash(), g.wall.size(), g.claim_tile, g.current]
