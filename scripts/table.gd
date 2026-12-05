@@ -29,7 +29,7 @@ const MSCALE := 0.9
 const HTILT := -0.42
 ## 對手:前臂靠在桌緣的位置(參考單位)與畫面高度
 ## 立繪的位置:對家在遠端桌後;左右兩家坐在桌子左右兩側外面,側身朝向桌子中間。
-const SEATS := [Vector3.ZERO, Vector3(HALF + 0.9, 0.2, -0.3), Vector3(0, -0.15, -4.0), Vector3(-HALF - 0.9, 0.2, -0.3)]
+const SEATS := [Vector3.ZERO, Vector3(HALF + 0.6, 0.2, -0.3), Vector3(0, -0.15, -4.0), Vector3(-HALF - 0.6, 0.2, -0.3)]
 ## 全身坐姿立繪的圖高(參考單位,含上下留白)
 const FIG_H := 7.6
 const PLATES := [Rect2(16, 672, 176, 34), Rect2(1090, 430, 174, 34), Rect2(846, 206, 174, 34), Rect2(16, 430, 174, 34)]
@@ -51,7 +51,7 @@ var cam: Camera3D
 var _marker: MeshInstance3D
 var _tiles := {}      # key -> {node, blob, target, kind}
 var _pool := []
-var _people := []     # [quad, 材質, 亮度, 出牌開始時間(-1 表示沒有), 造型等級]
+var _people := []     # 每位對手:{quad, mat, lit, id, players, cur, blend, key}
 var _fly := {}
 var _tenpai := []
 var _time := 0.0
@@ -200,19 +200,35 @@ func _screen_quad(r: Rect2, depth: float, mat: Material) -> MeshInstance3D:
 	return n
 
 
-## 對手立繪:全身坐姿的平面,圖上「手肘/前臂碰到桌緣」那一點(Cast.contact)對齊 SEATS。
-func _build_people() -> void:
-	var sh := Shader.new()
-	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_prepass_alpha;
-uniform sampler2D t : source_color, filter_linear_mipmap;
+## 對手:全身坐姿的平面,圖上「手肘/前臂碰到桌緣」那一點(Cast.contact)對齊 SEATS。
+## 有 GrokBot 動作影片就播影片(洋紅背景在著色器裡去掉),兩個播放器交叉淡入切換動作;沒有就用靜態圖。
+const VIDEO_ASPECT := 1152.0 / 1744.0
+const PEOPLE_SHADER := "shader_type spatial; render_mode unshaded, cull_disabled, depth_prepass_alpha;
+uniform sampler2D t0 : source_color, filter_linear;
+uniform sampler2D t1 : source_color, filter_linear;
+uniform float blend = 0.0;
+uniform bool keyed = false;
 uniform float lit = 0.84;
 uniform bool flip = false;
+vec4 unkey(vec4 c) {
+	if (!keyed) return c;
+	float m = min(c.r, c.b) - c.g;
+	float a = 1.0 - smoothstep(0.10, 0.32, m);
+	float spill = max(m, 0.0);
+	c.r -= spill; c.b -= spill;
+	return vec4(c.rgb, a);
+}
 void fragment() {
-	vec4 c = texture(t, vec2(flip ? 1.0 - UV.x : UV.x, UV.y));
+	vec2 uv = vec2(flip ? 1.0 - UV.x : UV.x, UV.y);
+	vec4 c = mix(unkey(texture(t0, uv)), unkey(texture(t1, uv)), blend);
 	ALBEDO = c.rgb * lit;
 	ALPHA = c.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }"
+
+
+func _build_people() -> void:
+	var sh := Shader.new()
+	sh.code = PEOPLE_SHADER
 	for s in range(1, 4):
 		var m := ShaderMaterial.new()
 		m.shader = sh
@@ -221,34 +237,94 @@ void fragment() {
 		q.material_override = m
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(q)
-		_people.append([q, m, 1.0, -1.0, ""])
+		var players := []
+		for i in 2:
+			var v := VideoStreamPlayer.new()
+			v.self_modulate = Color.TRANSPARENT
+			v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.size = Vector2.ONE
+			v.finished.connect(_clip_done.bind(s, i))
+			add_child(v)
+			players.append(v)
+		_people.append({"quad": q, "mat": m, "lit": 1.0, "id": "", "players": players, "cur": 0, "blend": 0.0, "key": "", "video": false})
 
 
 func _update_people() -> void:
+	var names := []
+	for key: String in Cast.ACTIONS:
+		for s in range(1, 4):
+			names.append(Cast.clip_name(s, key))
+	Cast.Clips.want(self, names)
 	for s in range(1, 4):
-		var p: Array = _people[s - 1]
-		if p[4] == Cast.IDS[s]:
+		var p: Dictionary = _people[s - 1]
+		var video := Cast.clip(s, "idle") != null
+		if p.id == Cast.IDS[s] and p.video == video:
 			continue
-		p[4] = Cast.IDS[s]
-		var tex: Texture2D = Cast.seat_art(s)
-		p[1].set_shader_parameter("t", tex)
-		p[1].set_shader_parameter("flip", s == 1)
-		var sz := tex.get_size()
-		(p[0].mesh as QuadMesh).size = Vector2(FIG_H * sz.x / sz.y, FIG_H) / K
+		p.id = Cast.IDS[s]
+		p.video = video
+		p.key = ""
+		for v: VideoStreamPlayer in p.players:
+			v.stop()
+		var m: ShaderMaterial = p.mat
+		m.set_shader_parameter("flip", s == 1)
+		if not video:
+			var tex: Texture2D = Cast.seat_art(s)
+			m.set_shader_parameter("keyed", false)
+			m.set_shader_parameter("t0", tex)
+			m.set_shader_parameter("blend", 0.0)
+			var sz := tex.get_size()
+			(p.quad.mesh as QuadMesh).size = Vector2(FIG_H * sz.x / sz.y, FIG_H) / K
+		else:
+			m.set_shader_parameter("keyed", true)
+			(p.quad.mesh as QuadMesh).size = Vector2(FIG_H * VIDEO_ASPECT, FIG_H) / K
+			perform(s, "idle")
 
 
-## 每格:對手的呼吸、出牌時往桌子中間傾一下。
-func _animate_people() -> void:
+## 對手做動作(播對應影片);同一個動作正在播就不重來。回傳是否有這支影片。
+func perform(s: int, key: String) -> bool:
+	if s <= 0 or s > 3:
+		return false
+	var p: Dictionary = _people[s - 1]
+	var stream := Cast.clip(s, key)
+	if stream == null and key != "idle":
+		return false
+	if key == "win" and p.key == "zimo":
+		return true
+	if stream == null or p.key == key and key != "discard":
+		return stream != null
+	var m: ShaderMaterial = p.mat
+	var nxt: int = 1 - p.cur if p.key != "" else p.cur
+	var v: VideoStreamPlayer = p.players[nxt]
+	v.stream = stream
+	v.loop = key == "idle"
+	v.play()
+	m.set_shader_parameter("t%d" % nxt, v.get_video_texture())
+	if p.key == "":
+		p.blend = float(nxt)
+		m.set_shader_parameter("blend", p.blend)
+	p.cur = nxt
+	p.key = key
+	return true
+
+
+func _clip_done(s: int, i: int) -> void:
+	var p: Dictionary = _people[s - 1]
+	if p.cur == i and p.key != "idle":
+		perform(s, "idle")
+
+
+## 每格:影片交叉淡入;平面朝向鏡頭。
+func _animate_people(delta: float) -> void:
 	for s in range(1, 4):
-		var p: Array = _people[s - 1]
-		var q: MeshInstance3D = p[0]
-		var lean := 0.0
-		if p[3] >= 0:
-			var t: float = _time - p[3]
-			lean = sin(clampf(t / 0.9, 0, 1) * PI) * 0.22
-			if t > 0.9:
-				p[3] = -1.0
-		var breathe := sin(_time * 1.7 + s * 1.9) * 0.01
+		var p: Dictionary = _people[s - 1]
+		var q: MeshInstance3D = p.quad
+		var target := float(p.cur)
+		if p.blend != target:
+			p.blend = move_toward(p.blend, target, delta / 0.22)
+			p.mat.set_shader_parameter("blend", p.blend)
+			if p.blend == target:
+				var old: VideoStreamPlayer = p.players[1 - p.cur]
+				old.stop()
 		var base: Vector3 = SEATS[s]
 		var side: bool = Cast.SIDE[s]
 		# 直立的立牌:左右兩家整片朝向鏡頭(圖本身就是側身),對家只稍微轉;
@@ -256,12 +332,10 @@ func _animate_people() -> void:
 		var dir := (cam.global_position * K - base)
 		var yaw := atan2(dir.x, dir.z) * (1.0 if side else 0.35)
 		var squash := 1.0 / maxf(0.75, cos(atan2(dir.y, Vector2(dir.x, dir.z).length())))
-		var scale := 1.0 + breathe
-		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(scale, scale * squash, 1))
+		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(1, squash, 1))
 		var sz: Vector2 = (q.mesh as QuadMesh).size * K
 		var c := Cast.contact(s)
 		var center := base + basis * Vector3((0.5 - c.x) * sz.x, (c.y - 0.5) * sz.y, 0)
-		center += Vector3(-signf(base.x) * lean, 0, 0) if side else Vector3(0, 0, lean)
 		q.transform = Transform3D(basis, center / K)
 
 
@@ -269,7 +343,7 @@ func _animate_people() -> void:
 func act(s: int) -> float:
 	if s <= 0 or s > 3:
 		return 0.0
-	_people[s - 1][3] = _time
+	perform(s, "discard")
 	return 0.45
 
 # ------------------------------------------------------------ 牌的擺放
@@ -519,7 +593,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
-	_animate_people()
+	_animate_people(delta)
 	if not bubbles.is_empty() or not lines.is_empty():
 		queue_redraw()
 	for d: Dictionary in [bubbles, lines]:
@@ -547,9 +621,9 @@ func _process(delta: float) -> void:
 			_place_blob(t)
 		for s in range(1, 4):
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
-			var p: Array = _people[s - 1]
-			p[2] = lerpf(p[2], 0.9 if active or lines.has(s) else 0.8, 1.0 - exp(-delta * 6))
-			p[1].set_shader_parameter("lit", p[2])
+			var p: Dictionary = _people[s - 1]
+			p.lit = lerpf(p.lit, 0.9 if active or lines.has(s) else 0.8, 1.0 - exp(-delta * 6))
+			p.mat.set_shader_parameter("lit", p.lit)
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 0.42 / K + sin(_time * 5) * 0.14, 0)
 

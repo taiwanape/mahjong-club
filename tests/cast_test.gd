@@ -29,7 +29,7 @@ func _init() -> void:
 			check(Cast.tex(id, kind) != null, "素材 %s_%s" % [id, kind])
 		check(Cast.LINES.has(id) and Cast.INFO.has(id) and Cast.CONTACT.has(id), "資料 " + id)
 	check(Cast.contact(1).x == 1.0 - Cast.contact(3).x or Cast.IDS[1] != Cast.IDS[3], "右家翻轉")
-	check(Cast.voice(1, "pon") == null and Cast.win_video(1) == null, "無配音/影片時略過")
+	check(Cast.voice(1, "pon") != null and Cast.win_video(1) == null, "有配音、無勝利影片時略過")
 	if old == "":
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Cast.SAVE))
 	else:

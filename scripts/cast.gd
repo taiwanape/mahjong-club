@@ -7,7 +7,8 @@ extends RefCounted
 ##   <id>_side.webp    全身坐姿,側身朝右(左家直接用,右家左右翻轉)
 ##   <id>_front.webp   全身坐姿,正面(對家)
 ##   <id>_poster.webp  半身(封面、特寫、頭像)
-## 可換素材(僅桌面版):custom/<id>_pon.mp3 等配音、custom/<id>_win.ogv 勝利影片。
+## 配音:res://voice/<id>_<情境>_<第幾句>.mp3(ElevenLabs);桌面版可放 custom/ 同名檔覆蓋。
+## 動作影片:docs/video/<id>_<front|side>_<動作>.ogv(GrokBot,見 scripts/clips.gd)。
 ## 美術:寫實台灣老厝客廳(Codex 繪製)。
 
 const ROSTER := ["aling", "xiaoqing", "axue", "alan", "abo"]
@@ -30,6 +31,8 @@ const CONTACT := {
 const THRESHOLDS := [0]
 const SAVE := "user://tw_save.json"
 const PLAYER := preload("res://art/portraits.webp")
+const Clips := preload("res://scripts/clips.gd")
+const ACTIONS := ["idle", "discard", "pon", "chow", "kong", "win", "zimo", "lose"]
 ## 牌桌上的位置:1 右邊、2 對面、3 左邊。左右兩家是側身朝向桌子中間的坐姿。
 const SIDE := [false, true, false, true]
 
@@ -120,10 +123,13 @@ static func player_won(loser: int) -> Array:
 	return []
 
 
-static func line(seat: int, key: String) -> String:
+## 隨機挑一句台詞:回傳 [文字, 第幾句](配音檔對應 <id>_<key>_<第幾句>.mp3)。
+static func line(seat: int, key: String) -> Array:
 	if seat == 0 or not LINES[IDS[seat]].has(key):
-		return ""
-	return LINES[IDS[seat]][key].pick_random()
+		return ["", 0]
+	var arr: Array = LINES[IDS[seat]][key]
+	var i := randi() % arr.size()
+	return [arr[i], i]
 
 
 # ------------------------------------------------------------ 素材
@@ -208,10 +214,10 @@ static func draw_face_id(ci: CanvasItem, id: String, rect: Rect2, mod := Color.W
 	ci.draw_texture_rect_region(tex(id, "poster"), rect, face_rect(id), mod)
 
 
-static func voice(seat: int, key: String) -> AudioStream:
+static func voice(seat: int, key: String, i := 0) -> AudioStream:
 	if seat == 0:
 		return null
-	var name := "%s_%s" % [IDS[seat], key]
+	var name := "%s_%s_%d" % [IDS[seat], key, i]
 	if not _cache.has(name):
 		var s: AudioStream = null
 		var p := _custom(name, ["mp3", "ogg"])
@@ -232,6 +238,21 @@ static func win_video(seat: int) -> VideoStream:
 	var v := VideoStreamTheora.new()
 	v.file = p
 	return v
+
+
+## 牌桌動作影片(GrokBot 生成,洋紅背景,播放時在著色器裡去背)。
+## 檔名 <id>_<front|side>_<動作>;動作:idle、discard、chow、pon、kong、win、zimo、lose。
+## 沒有這支就回傳 null(會改用靜態坐姿圖)。
+static func clip(seat: int, key: String) -> VideoStream:
+	return Clips.get_clip(clip_name(seat, key))
+
+
+static func clip_name(seat: int, key: String) -> String:
+	return "%s_%s_%s" % [IDS[seat], seat_view(seat), key]
+
+
+static func seat_view(seat: int) -> String:
+	return "front" if seat == 2 else "side"
 
 
 ## 牌桌坐姿(已去背)。對家用正面;左右兩家用側身(右家左右翻轉)。

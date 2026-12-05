@@ -34,6 +34,9 @@ var pass_action := false   # 空白鍵可「過」
 var _click: AudioStreamPlayer
 var _voice: AudioStreamPlayer
 var _chime: AudioStreamPlayer
+var _music: AudioStreamPlayer
+var _sting: AudioStreamPlayer
+var _music_name := ""
 
 
 func _ready() -> void:
@@ -43,6 +46,13 @@ func _ready() -> void:
 	_voice = AudioStreamPlayer.new()
 	add_child(_voice)
 	_chime = _make_sound(0.5, 660.0, 7.0, 0.05)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -9.0
+	add_child(_music)
+	_sting = AudioStreamPlayer.new()
+	_sting.volume_db = -4.0
+	add_child(_sting)
+	_music_play("title")
 	table = Table.new()
 	table.size = Vector2(1280, 720)
 	add_child(table)
@@ -102,12 +112,15 @@ func _age_gate() -> void:
 
 ## 台詞泡泡加配音;key 對應 Cast.LINES。
 func _speak(seat: int, key: String) -> void:
-	table.speak(seat, Cast.line(seat, key), {"lose": 2, "hit": 1}.get(key, 0))
-	_play_voice(seat, key)
+	if key in ["pon", "chow", "kong", "win", "lose"]:
+		table.perform(seat, key)
+	var l := Cast.line(seat, key)
+	table.speak(seat, l[0], {"lose": 2, "hit": 1}.get(key, 0))
+	_play_voice(seat, key, l[1])
 
 
-func _play_voice(seat: int, key: String) -> void:
-	var s := Cast.voice(seat, key)
+func _play_voice(seat: int, key: String, i := 0) -> void:
+	var s := Cast.voice(seat, key, i)
 	if s and sound:
 		_voice.stream = s
 		_voice.play()
@@ -379,6 +392,7 @@ func start_game() -> void:
 	_close_overlay()
 	g.new_game(rounds)
 	table.g = g
+	_music_play(["table_loop_a", "table_loop_b"].pick_random())
 	table.show()
 	top_bar.show()
 	run_game()
@@ -409,9 +423,13 @@ func run_game() -> void:
 			table.refresh()
 		if g.result.type == "win":
 			_play(_chime)
+			_music_sting("win" if g.result.winner == 0 else "lose")
 			var cut := CutIn.new()
 			cut.seat = g.result.winner
 			cut.text = "自摸" if g.result.loser < 0 else "胡"
+			table.perform(g.result.winner, "zimo" if g.result.loser < 0 else "win")
+			if g.result.loser > 0:
+				table.perform(g.result.loser, "lose")
 			if g.result.winner > 0:
 				_play_voice(g.result.winner, "zimo" if g.result.loser < 0 else "hu")
 			add_child(cut)
@@ -719,3 +737,38 @@ class TileStrip extends Control:
 				continue
 			Art.draw(self, Transform2D(0, Vector2(scale_, scale_), 0, Vector2(x, 0)), k)
 			x += 61.0 * scale_
+
+
+# ------------------------------------------------------------ 配樂(Suno)
+
+static func _track(name: String) -> AudioStream:
+	var p := "res://music/%s.mp3" % name
+	return load(p) if ResourceLoader.exists(p) else null
+
+
+## 換背景音樂(循環播);同一首正在播就不重來。
+func _music_play(name: String, force := false) -> void:
+	if name == _music_name and _music.playing and not force:
+		return
+	_music_name = name
+	var s := _track(name)
+	if s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = true
+	_music.stream = s
+	if s and sound:
+		_music.play()
+	else:
+		_music.stop()
+
+
+## 胡牌/輸牌的短音樂,播放時背景音樂先壓低。
+func _music_sting(name: String) -> void:
+	var s := _track(name)
+	if s == null or not sound:
+		return
+	_sting.stream = s
+	_sting.play()
+	var tw := create_tween()
+	tw.tween_property(_music, "volume_db", -24.0, 0.3)
+	tw.tween_interval(maxf(s.get_length() - 0.6, 0.5))
+	tw.tween_property(_music, "volume_db", -9.0, 0.8)
