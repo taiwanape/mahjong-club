@@ -246,7 +246,7 @@ func _build_people() -> void:
 			v.finished.connect(_clip_done.bind(s, i))
 			add_child(v)
 			players.append(v)
-		_people.append({"quad": q, "mat": m, "lit": 1.0, "id": "", "players": players, "cur": 0, "blend": 0.0, "key": "", "video": false})
+		_people.append({"quad": q, "mat": m, "lit": 1.0, "id": "", "players": players, "cur": 0, "blend": 0.0, "key": "", "video": false, "pending": false})
 
 
 func _update_people() -> void:
@@ -275,8 +275,8 @@ func _update_people() -> void:
 			var sz := tex.get_size()
 			(p.quad.mesh as QuadMesh).size = Vector2(FIG_H * sz.x / sz.y, FIG_H) / K
 		else:
-			m.set_shader_parameter("keyed", true)
-			(p.quad.mesh as QuadMesh).size = Vector2(FIG_H * VIDEO_ASPECT, FIG_H) / K
+			# 先繼續顯示靜態圖,影片解出第一格後才換過去(避免中間空白一下)
+			p.pending = true
 			perform(s, "idle")
 
 
@@ -298,10 +298,11 @@ func perform(s: int, key: String) -> bool:
 	v.stream = stream
 	v.loop = key == "idle"
 	v.play()
-	m.set_shader_parameter("t%d" % nxt, v.get_video_texture())
-	if p.key == "":
-		p.blend = float(nxt)
-		m.set_shader_parameter("blend", p.blend)
+	if not p.pending:
+		m.set_shader_parameter("t%d" % nxt, v.get_video_texture())
+		if p.key == "":
+			p.blend = float(nxt)
+			m.set_shader_parameter("blend", p.blend)
 	p.cur = nxt
 	p.key = key
 	return true
@@ -318,8 +319,17 @@ func _animate_people(delta: float) -> void:
 	for s in range(1, 4):
 		var p: Dictionary = _people[s - 1]
 		var q: MeshInstance3D = p.quad
+		if p.pending:
+			var first: VideoStreamPlayer = p.players[p.cur]
+			if first.is_playing() and first.stream_position > 0.08:
+				p.pending = false
+				p.mat.set_shader_parameter("keyed", true)
+				p.mat.set_shader_parameter("t%d" % p.cur, first.get_video_texture())
+				p.blend = float(p.cur)
+				p.mat.set_shader_parameter("blend", p.blend)
+				(q.mesh as QuadMesh).size = Vector2(FIG_H * VIDEO_ASPECT, FIG_H) / K
 		var target := float(p.cur)
-		if p.blend != target:
+		if p.blend != target and not p.pending:
 			p.blend = move_toward(p.blend, target, delta / 0.22)
 			p.mat.set_shader_parameter("blend", p.blend)
 			if p.blend == target:
