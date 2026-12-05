@@ -26,15 +26,15 @@ void fragment() {
 	float l1 = dot(textureLod(atlas, au - vec2(0.0011, 0.0013), 1.0).rgb, vec3(0.33));
 	face += (l0 - l1) * 0.35;
 	float jade = smoothstep(-0.07, -0.09, lp.z);
-	vec3 col = mix(vec3(0.94, 0.90, 0.80), vec3(0.02, 0.27, 0.2), jade);
+	vec3 col = mix(vec3(0.80, 0.75, 0.62), vec3(0.03, 0.22, 0.15), jade);
 	float on_face = smoothstep(0.6, 0.95, ln.z) * COLOR.b;
-	col = mix(col, face, on_face);
+	col = mix(col, face * vec3(0.86, 0.83, 0.74), on_face);
 	float on_back = smoothstep(0.8, 0.97, -ln.z);
 	col = mix(col, texture(back, vec2(1.0 - uv.x, uv.y)).rgb, on_back);
 	ALBEDO = col * tint;
 	EMISSION = glow * (0.5 + 0.5 * on_face);
-	ROUGHNESS = mix(0.32, 0.2, jade);
-	SPECULAR = 0.55;
+	ROUGHNESS = mix(0.45, 0.3, jade);
+	SPECULAR = 0.35;
 }
 "
 

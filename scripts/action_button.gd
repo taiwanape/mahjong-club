@@ -1,8 +1,7 @@
 extends Button
-## 對局動作按鈕(吃、碰、槓、胡、過):圓角糖果色按鈕,九宮格拉伸以容納較長文字。
+## 對局動作按鈕(吃、碰、槓、胡、過):墨綠金框底板,九宮格拉伸以容納較長文字;字色依動作區分。
 
 const Art := preload("res://scripts/tile_art.gd")
-const SKIN := {"吃": "orange", "碰": "blue", "槓": "purple", "過": "green"}
 
 static var _boxes := {}
 
@@ -13,13 +12,13 @@ var _h := 0.0
 var _born := 0.0
 
 
-static func skin(t: String) -> StyleBoxTexture:
-	var key: String = SKIN.get(t[0], "red")
+static func skin(_t: String) -> StyleBoxTexture:
+	var key := "btn"
 	if not _boxes.has(key):
-		var tex: Texture2D = load("res://art/home/btn_%s.webp" % key)
+		var tex: Texture2D = load("res://art/tw/btn.webp")
 		var s := StyleBoxTexture.new()
 		s.texture = tex
-		var m := tex.get_height() * 0.42
+		var m := tex.get_height() * 0.3
 		s.texture_margin_left = m
 		s.texture_margin_right = m
 		s.texture_margin_top = m
@@ -55,4 +54,4 @@ func _draw() -> void:
 	var fs := 34 if label.length() <= 2 else 26
 	var y := size.y / 2 + fs * 0.36 + lift
 	draw_string_outline(f, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 8, Color(tone.darkened(0.7), 0.85 * a))
-	draw_string(f, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1, 1, 1, a))
+	draw_string(f, Vector2(0, y), label, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(tone.lightened(0.55), a))

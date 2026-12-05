@@ -131,8 +131,8 @@ func _make_theme() -> Theme:
 		s.content_margin_top = 4
 		s.content_margin_bottom = 4
 		return s
-	t.set_stylebox("normal", "Button", mk.call(Color("6b2228"), Color("c79a55")))
-	t.set_stylebox("hover", "Button", mk.call(Color("8a2e33"), Color("e2b660")))
+	t.set_stylebox("normal", "Button", mk.call(Color("1b3a2b"), Color("c79a55")))
+	t.set_stylebox("hover", "Button", mk.call(Color("275040"), Color("e2b660")))
 	t.set_stylebox("pressed", "Button", mk.call(Art.UI_GOLD, Color("fbe4b8")))
 	t.set_stylebox("hover_pressed", "Button", mk.call(Color("efc88e"), Color("fbe4b8")))
 	t.set_color("font_pressed_color", "Button", Color("1d1a12"))
@@ -172,7 +172,7 @@ func _dialog(dim := 0.55) -> VBoxContainer:
 	center.size = Vector2(1280, 720)
 	overlay.add_child(center)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = Art.card(Color("5a1d22f2"), Color("8e7853"), 14).duplicate()
+	var sb: StyleBoxFlat = Art.card(Color("142a1ff2"), Color("8e7853"), 14).duplicate()
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 24
 	sb.set_content_margin_all(26)
@@ -232,7 +232,7 @@ func show_menu() -> void:
 	v.custom_minimum_size = Vector2(336, 0)
 	v.add_theme_constant_override("separation", 14)
 	overlay.add_child(v)
-	var start := _button("開始對局", start_game)
+	var start := _button("開始對局", _show_pick)
 	_make_hot(start)
 	start.custom_minimum_size.y = 66
 	start.add_theme_font_override("font", Art.tile_font())
@@ -265,55 +265,94 @@ func _make_backdrop() -> void:
 
 func _show_gallery() -> void:
 	var v := _dialog(0.6)
-	for s in range(1, 4):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		var info := VBoxContainer.new()
-		info.custom_minimum_size.x = 200
-		info.alignment = BoxContainer.ALIGNMENT_CENTER
-		info.add_child(_label(Cast.NAMES[s], 26, Art.UI_GOLD))
-		info.add_child(_label(Cast.TITLES[s], 15, Art.UI_DIM))
-		var a: int = Cast.affection[Cast.IDS[s]]
-		info.add_child(_label("好感度 %d" % a, 18))
-		row.add_child(info)
-		for lv in Cast.OUTFITS[s].size():
-			var st := Stage.new(s, lv, Vector2(130, 180))
-			st.locked = lv > Cast.level(s)
-			st.caption = "好感 %d 解鎖" % Cast.THRESHOLDS[lv] if st.locked else Cast.OUTFITS[s][lv]
-			if not st.locked:
-				st.mouse_filter = Control.MOUSE_FILTER_STOP
-				st.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-				st.gui_input.connect(func(e: InputEvent) -> void:
-					if e is InputEventMouseButton and e.pressed:
-						_show_outfit(s, lv, _show_gallery))
-			row.add_child(st)
-		v.add_child(row)
+	v.add_child(_label("角色圖鑑", 30, Art.UI_GOLD))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	for id: String in Cast.ROSTER:
+		var st := Stage.new(id, Vector2(196, 400))
+		st.caption = "%s · 好感 %d" % [Cast.INFO[id].title, Cast.affection[id]]
+		st.mouse_filter = Control.MOUSE_FILTER_STOP
+		st.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		st.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed:
+				_show_outfit(id, _show_gallery))
+		row.add_child(st)
+	v.add_child(row)
 	v.add_child(_button("返回", show_menu))
 
 
-func _show_outfit(s: int, lv: int, back: Callable, title := "") -> void:
+func _show_outfit(id: String, back: Callable, title := "") -> void:
 	var v := _dialog(0.75)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 30)
-	row.add_child(Stage.new(s, lv, Vector2(400, 600)))
+	row.add_child(Stage.new(id, Vector2(400, 600)))
 	var info := VBoxContainer.new()
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.custom_minimum_size.x = 380
 	info.add_theme_constant_override("separation", 18)
 	if title != "":
 		info.add_child(_label(title, 30, Color("ff9ec0")))
-	info.add_child(_label(Cast.NAMES[s], 44, Art.UI_GOLD))
-	info.add_child(_label(Cast.OUTFITS[s][lv], 24))
-	var says: String = Cast.LINES[Cast.IDS[s]].unlock[lv]
-	if says == "":
-		says = Cast.LINES[Cast.IDS[s]].start[0]
-	var l := _label("「" + says + "」", 20, Color("f3dcea"))
+	info.add_child(_label(Cast.INFO[id].name, 44, Art.UI_GOLD))
+	info.add_child(_label(Cast.INFO[id].title, 22, Art.UI_DIM))
+	info.add_child(_label(Cast.INFO[id].outfit, 20))
+	var l := _label("「" + Cast.LINES[id].start[0] + "」", 20, Color("f3dcea"))
 	l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	info.add_child(l)
 	info.add_child(_button("繼續" if title != "" else "返回", back))
 	row.add_child(info)
 	v.add_child(row)
-	_play_voice(s, "unlock%d" % lv)
+
+
+## 選角:點三位上桌,依點選順序坐左家、對家、右家。
+func _show_pick() -> void:
+	var v := _dialog(0.7)
+	v.add_child(_label("選三位牌友上桌", 30, Art.UI_GOLD))
+	var hint := _label("依點選順序坐:左家 → 對家 → 右家", 16, Art.UI_DIM)
+	v.add_child(hint)
+	# picks 存的是 [右, 對, 左];畫面上用點選順序 [左, 對, 右]
+	var order: Array = [Cast.picks[2], Cast.picks[1], Cast.picks[0]]
+	var seats := ["左家", "對家", "右家"]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var cards := {}
+	var go := _button("開打!", func() -> void: pass)
+	var refresh := func() -> void:
+		for id: String in cards:
+			var st: Stage = cards[id]
+			var i := order.find(id)
+			st.picked = i >= 0
+			st.dim = i < 0
+			st.badge = seats[i] if i >= 0 else ""
+			st.queue_redraw()
+		go.disabled = order.size() < 3
+	for id: String in Cast.ROSTER:
+		var st := Stage.new(id, Vector2(196, 420))
+		st.caption = Cast.INFO[id].title
+		st.mouse_filter = Control.MOUSE_FILTER_STOP
+		st.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		st.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				if order.has(id):
+					order.erase(id)
+				elif order.size() < 3:
+					order.append(id)
+				refresh.call())
+		cards[id] = st
+		row.add_child(st)
+	v.add_child(row)
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 16)
+	bar.add_child(_button("返回", show_menu))
+	go.pressed.connect(func() -> void:
+		Cast.choose([order[2], order[1], order[0]])
+		Cast.save()
+		start_game())
+	_make_hot(go)
+	go.custom_minimum_size.x = 180
+	bar.add_child(go)
+	v.add_child(bar)
+	refresh.call()
 
 
 func _choice(title: String, opts: Array, selected: int, cb: Callable) -> HBoxContainer:
@@ -390,7 +429,7 @@ func run_game() -> void:
 			for u: Array in Cast.player_won(g.result.loser):
 				waiting = true
 				_play(_chime)
-				_show_outfit(u[0], u[1], _submit.bind({"a": "next"}), "解鎖新造型")
+				_show_outfit(Cast.IDS[u[0]], _submit.bind({"a": "next"}), "解鎖新造型")
 				await human_action
 				_close_overlay()
 		assisted = false
@@ -545,7 +584,7 @@ func _show_result() -> void:
 		v.add_child(_label("流局", 40, Art.UI_PAPER))
 		v.add_child(_label("牌已摸完,莊家連莊", 18, Art.UI_DIM))
 	else:
-		var how := "自摸" if r.loser < 0 else "胡 %s 打出的 %s" % [Table.NAMES[r.loser], Rules.tile_name(r.kind)]
+		var how := "自摸" if r.loser < 0 else "胡 %s 打出的 %s" % [Cast.NAMES[r.loser], Rules.tile_name(r.kind)]
 		if r.winner > 0:
 			var fig := Figure.new()
 			fig.seat = r.winner
@@ -556,7 +595,7 @@ func _show_result() -> void:
 		head.add_theme_constant_override("separation", 20)
 		if r.winner == 0:
 			head.add_child(Face.new(0, 72))
-		head.add_child(_label("%s %s" % [Table.NAMES[r.winner], how], 32, Art.UI_PAPER))
+		head.add_child(_label("%s %s" % [Cast.NAMES[r.winner], how], 32, Art.UI_PAPER))
 		v.add_child(_centered(head))
 		var p: Dictionary = g.players[r.winner]
 		var strip := TileStrip.new()
@@ -593,7 +632,7 @@ func _show_result() -> void:
 		var d: int = r.delta[q]
 		var box := VBoxContainer.new()
 		box.add_child(_centered(Face.new(q, 56)))
-		box.add_child(_label(Table.NAMES[q], 18, Art.UI_PAPER))
+		box.add_child(_label(Cast.NAMES[q], 18, Art.UI_PAPER))
 		box.add_child(_label("%+d" % d if d != 0 else "—", 22, Color("ff8a7a") if d < 0 else Color("8ff0a8")))
 		box.add_child(_label(str(g.players[q].score), 18))
 		scores.add_child(box)
@@ -632,7 +671,7 @@ func _show_final() -> void:
 		row.add_theme_constant_override("separation", 18)
 		row.add_child(Face.new(q, 64))
 		v.add_child(_centered(row))
-		row.add_child(_label("第 %d 名　%s　%d(%+d)" % [i + 1, Table.NAMES[q], s, s - Game.START_SCORE], 24, Art.UI_GOLD if q == 0 else Color.WHITE))
+		row.add_child(_label("第 %d 名　%s　%d(%+d)" % [i + 1, Cast.NAMES[q], s, s - Game.START_SCORE], 24, Art.UI_GOLD if q == 0 else Color.WHITE))
 	if order[0] == 0:
 		var best := 1
 		for s in range(2, 4):

@@ -13,7 +13,7 @@ const INK := Color("1d1d22")
 const UI_GOLD := Color("e8bb79")
 const UI_PAPER := Color("fff1d4")
 const UI_DIM := Color("f0d9b5")
-const UI_NIGHT := Color("3a1216")
+const UI_NIGHT := Color("0e1a14")
 
 const Cast := preload("res://scripts/cast.gd")
 
@@ -110,7 +110,7 @@ static func glass(on := false) -> StyleBoxFlat:
 	var key := ["glass", on]
 	if not _boxes.has(key):
 		var s := StyleBoxFlat.new()
-		s.bg_color = Color("5a1d22e6")
+		s.bg_color = Color("142a1fe6")
 		s.set_corner_radius_all(8)
 		s.border_color = UI_GOLD if on else Color("c79a55")
 		s.set_border_width_all(1)

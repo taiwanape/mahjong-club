@@ -1,94 +1,123 @@
 extends RefCounted
-## 角色資料、好感度存檔、素材載入。
+## 角色資料、選角、好感度存檔、素材載入。
 ##
-## 可換素材(僅桌面版):把檔案放進專案的 custom/(匯出版則為執行檔旁的 custom/):
-##   yijun_0.png、yijun_1.png      造型(也可 jpg/webp,建議 2:3 直幅)
-##   yijun_0_cut.png               去背立繪(封面與特寫用)
-##   yijun_pon.mp3                 配音(mp3/ogg;鍵值見 LINES,另有 hu、zimo)
-##   yijun_win.ogv                 勝利影片(Ogg Theora)
-## 角色代號:yijun(右家)、yating(對家)、xiaoqing(左家)。網頁版與 GitHub 不含 custom/。
-## 美術:午後客廳、3D 動畫風格(Codex 繪製),素材在 art/home/。
+## 角色池 ROSTER 有五位,開局前挑三位上桌:IDS[1] 右家、IDS[2] 對家、IDS[3] 左家。
+## 每位角色的素材(art/tw/):
+##   <id>_stand.webp   全身站姿(選角、圖鑑)
+##   <id>_side.webp    全身坐姿,側身朝右(左家直接用,右家左右翻轉)
+##   <id>_front.webp   全身坐姿,正面(對家)
+##   <id>_poster.webp  半身(封面、特寫、頭像)
+## 可換素材(僅桌面版):custom/<id>_pon.mp3 等配音、custom/<id>_win.ogv 勝利影片。
+## 美術:寫實台灣老厝客廳(Codex 繪製)。
 
-const IDS := ["", "yijun", "yating", "xiaoqing"]
-const NAMES := ["你", "怡君", "雅婷", "小晴"]
-const TITLES := ["", "花藝老師", "樓上的律師鄰居", "巷口烘焙店老闆"]
-const THRESHOLDS := [0, 4]
-const SAVE := "user://home_save.json"
-const POSTERS := [null, preload("res://art/home/yijun_poster.webp"), preload("res://art/home/yating_poster.webp"), preload("res://art/home/xiaoqing_poster.webp")]
-## 頭像上的臉部範圍(海報圖 614x614 的像素)
-const FACE_RECTS := [Rect2(), Rect2(169, 102, 276, 276), Rect2(169, 96, 276, 276), Rect2(169, 102, 276, 276)]
+const ROSTER := ["aling", "xiaoqing", "axue", "alan", "abo"]
+const DEFAULT := ["xiaoqing", "abo", "aling"]
+const INFO := {
+	"aling": {"name": "阿玲", "title": "檳榔攤的招牌西施", "outfit": "香檳金亮片小洋裝"},
+	"xiaoqing": {"name": "小晴", "title": "隔壁的年輕辣媽", "outfit": "背心配牛仔短褲"},
+	"axue": {"name": "阿雪", "title": "怕冷的鄰家女孩", "outfit": "露肩粗針織毛衣"},
+	"alan": {"name": "阿嵐", "title": "滑雪教練", "outfit": "貼身滑雪排汗衣"},
+	"abo": {"name": "阿伯", "title": "巷口的老牌友", "outfit": "吊嘎配藍白拖"},
+}
+## 坐姿圖上「手肘/前臂碰到桌緣」的點(圖寬、圖高的比例)
+const CONTACT := {
+	"aling": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+	"xiaoqing": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+	"axue": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+	"alan": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+	"abo": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+}
+const THRESHOLDS := [0]
+const SAVE := "user://tw_save.json"
 const PLAYER := preload("res://art/portraits.webp")
-const OUTFITS := [[], ["粉色蝴蝶結襯衫", "翠綠改良旗袍"], ["丁香針織衫", "黑色晚禮服"], ["米白開襟毛衣", "週末牛仔裙"]]
 ## 牌桌上的位置:1 右邊、2 對面、3 左邊。左右兩家是側身朝向桌子中間的坐姿。
 const SIDE := [false, true, false, true]
 
-## 各情境台詞。unlock 依造型等級取用。
+## 各情境台詞。
 const LINES := {
-	"yijun": {
-		"start": ["花剛插好,先來打一圈。", "今天的茶是我帶的,慢慢喝、慢慢打。"],
-		"hit": ["哎呀,被你截走了。", "你眼睛真尖。"], "chow": ["這張,我收下囉。"], "pon": ["碰!別分心喔。"], "kong": ["槓!今天手氣不錯。"],
-		"win": ["承讓,下次換你請喝茶?", "花要修剪,牌也要算準。"],
-		"lose": ["好吧,這局算你的。", "被你看穿了,真不甘心。"],
-		"unlock": ["", "晚上有個展覽,穿這件陪我去?"],
-		"ending": "她把一束剛綁好的花放到你手上:「下週末,還來嗎?」"},
-	"yating": {
-		"start": ["下班了,今天不談公事。", "牌桌上,證據會說話。"],
-		"hit": ["喂,那張是我的!", "這步我沒算到。"], "chow": ["剛好合我意。"], "pon": ["碰!異議駁回。"], "kong": ["槓!結案。"],
-		"win": ["本席宣判:這局我贏。", "細節決定一切。"],
-		"lose": ["有意思,再來一局。", "你比我想的難纏。"],
-		"unlock": ["", "難得打扮一次,陪我去吃頓好的。"],
-		"ending": "她遞來一張名片,背面寫著電話:「有事找我,沒事也可以。」"},
+	"aling": {
+		"start": ["來啦帥哥,今天手氣借我一點。", "檳榔要不要?包葉仔的喔。"],
+		"hit": ["欸,你這樣搶阿姐的牌喔?", "討厭啦,被你看到。"], "chow": ["這張我吃了啦。"], "pon": ["碰!"], "kong": ["槓!今天發了。"],
+		"win": ["胡啦!錢拿來,阿姐請你喝飲料。", "不好意思囉,自己人也要算錢。"],
+		"lose": ["哼,下一把就給你好看。", "你這樣阿姐會生氣喔。"],
+		"ending": "她塞給你一包檳榔和一張名片:「明天攤子開到兩點,來找我。」"},
 	"xiaoqing": {
-		"start": ["我烤了蛋塔,邊吃邊打!", "今天一定要贏一次!"],
-		"hit": ["反應不錯嘛。", "什麼?你有這手?"], "chow": ["接住了!"], "pon": ["碰!"], "kong": ["槓!再來!"],
-		"win": ["贏了!蛋塔歸我~", "嘿嘿,運氣也是實力。"],
-		"lose": ["可惡,再來一局!", "下次我要贏回來。"],
-		"unlock": ["", "今天店休,一起去市集逛逛?"],
-		"ending": "她把一盒還溫熱的蛋塔塞給你:「明天也要來喔。」"},
+		"start": ["小孩睡了,我只有兩個小時喔!", "今天我老公不在,打晚一點也沒關係~"],
+		"hit": ["欸~那張我要的啦!", "你很壞耶。"], "chow": ["吃!"], "pon": ["碰碰碰!"], "kong": ["槓!嘿嘿。"],
+		"win": ["胡了~奶粉錢有著落了!", "耶!今天贏好多。"],
+		"lose": ["嗚,我的零用錢……", "不算不算,再來一把!"],
+		"ending": "她收拾牌桌時偷偷靠過來:「下禮拜三,一樣老時間喔。」"},
+	"axue": {
+		"start": ["好冷喔……坐近一點。", "我第一次跟你打,手下留情?"],
+		"hit": ["啊……那張我在等耶。", "你好厲害喔。"], "chow": ["這張……我可以吃嗎?"], "pon": ["碰。"], "kong": ["槓……好像是這樣喊?"],
+		"win": ["咦,我胡了?", "運氣好而已啦。"],
+		"lose": ["沒關係,跟你打很開心。", "下次教我好不好?"],
+		"ending": "她把圍巾繞到你脖子上:「外面冷,下次再來陪我打。」"},
+	"alan": {
+		"start": ["熱身完了,開打!", "輸的人明天陪我上山。"],
+		"hit": ["反應不錯嘛。", "這張被你截了,可惜。"], "chow": ["吃,節奏不能斷。"], "pon": ["碰!"], "kong": ["槓!衝了!"],
+		"win": ["胡!這速度你跟不上吧?", "教練不是當假的。"],
+		"lose": ["好,我認輸。再一局!", "你比我想的難搞。"],
+		"ending": "她把一張纜車票拍在你手上:「下週末,山上見。」"},
+	"abo": {
+		"start": ["少年仔,來來來,坐。", "今天阿伯手氣旺喔!"],
+		"hit": ["幹……這張也要?", "少年仔眼睛很利喔。"], "chow": ["吃啦吃啦。"], "pon": ["碰!"], "kong": ["槓!哈哈哈!"],
+		"win": ["胡啦!哈哈,紅包拿來!", "阿伯打幾十年了,你還早!"],
+		"lose": ["唉喲,今天是你的。", "這把不算,阿伯剛剛在吃檳榔。"],
+		"ending": "阿伯拍拍你的肩膀:「少年仔,常來啦,阿伯請你喝台啤。」"},
 }
 
-static var affection := {"yijun": 0, "yating": 0, "xiaoqing": 0}
+static var IDS := ["", "xiaoqing", "abo", "aling"]
+static var NAMES := ["你", "小晴", "阿伯", "阿玲"]
+static var affection := {}
+static var picks: Array = DEFAULT.duplicate()
 static var _cache := {}
 static var _loaded := false
+
+
+## 選定上桌的三位:順序為 [右家, 對家, 左家]。
+static func choose(ids: Array) -> void:
+	picks = ids.duplicate()
+	IDS = [""] + picks
+	NAMES = ["你"]
+	for id: String in picks:
+		NAMES.append(INFO[id].name)
 
 
 static func load_save() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	for id: String in ROSTER:
+		affection[id] = 0
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
+	var p: Array = DEFAULT
 	if d is Dictionary:
-		for id: String in affection:
-			affection[id] = int(d.get(id, 0))
+		for id: String in ROSTER:
+			affection[id] = int(d.get("love", {}).get(id, 0))
+		var saved: Variant = d.get("picks")
+		if saved is Array and saved.size() == 3 and saved.all(func(x: Variant) -> bool: return x in ROSTER):
+			p = saved
+	choose(p)
 
 
 static func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(affection))
+		f.store_string(JSON.stringify({"love": affection, "picks": picks}))
 
 
-static func level(seat: int) -> int:
-	var lv := 0
-	for i in THRESHOLDS.size():
-		if affection[IDS[seat]] >= THRESHOLDS[i]:
-			lv = i
-	return lv
+static func level(_seat: int) -> int:
+	return 0
 
 
-## 玩家胡牌:放槍者 +2,自摸則三位各 +1。回傳新解鎖 [[seat, level]]。
+## 玩家胡牌:放槍者 +2,自摸則三位各 +1。回傳新解鎖 [[seat, level]](目前每人一套造型,不會解鎖)。
 static func player_won(loser: int) -> Array:
-	var out := []
 	for s in range(1, 4):
 		var gain := 1 if loser < 0 else (2 if s == loser else 0)
-		if gain == 0:
-			continue
-		var before := level(s)
 		affection[IDS[s]] += gain
-		if level(s) > before:
-			out.append([s, level(s)])
 	save()
-	return out
+	return []
 
 
 static func line(seat: int, key: String) -> String:
@@ -110,45 +139,40 @@ static func _custom(file: String, exts: Array) -> String:
 	return ""
 
 
-static func _load_custom(path: String) -> Array:
-	var img: Image = Image.load_from_file(path) if path != "" else null
-	if img and not img.is_empty():
-		img.generate_mipmaps()
-		return [ImageTexture.create_from_image(img), Rect2(Vector2.ZERO, img.get_size())]
-	return []
+static func tex(id: String, kind: String) -> Texture2D:
+	var key := id + "_" + kind
+	if not _cache.has(key):
+		_cache[key] = load("res://art/tw/%s.webp" % key)
+	return _cache[key]
 
 
 ## 圖片實際有內容的範圍(去掉透明邊)。
-static func _used(t: Texture2D) -> Rect2:
-	var im := t.get_image()
-	if im == null:
-		return Rect2(Vector2.ZERO, t.get_size())
-	if im.is_compressed():
-		im.decompress()
-	return Rect2(im.get_used_rect())
-
-
-## 某造型的全身坐姿 [Texture2D, Rect2](圖鑑、解鎖畫面)。
-static func outfit(seat: int, lv: int) -> Array:
-	var key := "o%d%d" % [seat, lv]
+static func used(t: Texture2D) -> Rect2:
+	var key := "u%d" % t.get_rid().get_id()
 	if not _cache.has(key):
-		var o := _load_custom(_custom("%s_%d" % [IDS[seat], lv], ["png", "jpg", "webp"]))
-		if o.is_empty():
-			var t := seat_art(seat, lv)
-			o = [t, _used(t)]
-		_cache[key] = o
+		var im := t.get_image()
+		if im == null:
+			_cache[key] = Rect2(Vector2.ZERO, t.get_size())
+		else:
+			if im.is_compressed():
+				im.decompress()
+			_cache[key] = Rect2(im.get_used_rect())
 	return _cache[key]
 
 
-## 去背半身立繪(正面) [Texture2D, Rect2]:封面、特寫、胡牌畫面。
-static func cutout(seat: int, lv: int) -> Array:
-	var key := "c%d%d" % [seat, lv]
-	if not _cache.has(key):
-		var o := _load_custom(_custom("%s_%d_cut" % [IDS[seat], lv], ["png", "webp"]))
-		if o.is_empty():
-			o = [POSTERS[seat], _used(POSTERS[seat])]
-		_cache[key] = o
-	return _cache[key]
+## 全身站姿,等比例放進 rect(置中、底部對齊、不裁切)。
+static func draw_stand(ci: CanvasItem, id: String, rect: Rect2, mod := Color.WHITE) -> void:
+	var t := tex(id, "stand")
+	var src := used(t)
+	var k := minf(rect.size.x / src.size.x, rect.size.y / src.size.y)
+	var sz := src.size * k
+	ci.draw_texture_rect_region(t, Rect2(rect.position + Vector2((rect.size.x - sz.x) / 2, rect.size.y - sz.y), sz), src, mod)
+
+
+## 半身像 [Texture2D, Rect2]:封面、特寫、胡牌畫面。
+static func cutout(seat: int, _lv := 0) -> Array:
+	var t := tex(IDS[seat], "poster")
+	return [t, used(t)]
 
 
 ## 以 rect 的寬為準等比例畫出,上緣對齊。
@@ -158,18 +182,17 @@ static func draw_cutout(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := 
 	ci.draw_texture_rect_region(o[0], Rect2(rect.position, Vector2(rect.size.x, rect.size.x * src.size.y / src.size.x)), src, mod)
 
 
-## 等比例放進 rect(置中、不裁切)。
-static func draw_outfit(ci: CanvasItem, seat: int, lv: int, rect: Rect2, mod := Color.WHITE) -> void:
-	var o := outfit(seat, lv)
-	var src: Rect2 = o[1]
-	var k := minf(rect.size.x / src.size.x, rect.size.y / src.size.y)
-	var sz := src.size * k
-	ci.draw_texture_rect_region(o[0], Rect2(rect.position + Vector2((rect.size.x - sz.x) / 2, rect.size.y - sz.y), sz), src, mod)
-
-
 ## 表情頭像(目前各情緒共用同一張臉)。
 static func draw_mood(ci: CanvasItem, seat: int, _mood: int, rect: Rect2, mod := Color.WHITE) -> void:
 	draw_face(ci, seat, rect, mod)
+
+
+## 半身像上的臉:取內容上方置中的正方形。
+static func face_rect(id: String) -> Rect2:
+	var t := tex(id, "poster")
+	var u := used(t)
+	var w := u.size.x * 0.42
+	return Rect2(u.position.x + (u.size.x - w) / 2, u.position.y + u.size.y * 0.02, w, w)
 
 
 ## 方形頭像。
@@ -178,7 +201,11 @@ static func draw_face(ci: CanvasItem, seat: int, rect: Rect2, mod := Color.WHITE
 		var c := PLAYER.get_size() / 2.0
 		ci.draw_texture_rect_region(PLAYER, rect, Rect2(Vector2(4, 4), c - Vector2(8, 8)), mod)
 		return
-	ci.draw_texture_rect_region(POSTERS[seat], rect, FACE_RECTS[seat], mod)
+	draw_face_id(ci, IDS[seat], rect, mod)
+
+
+static func draw_face_id(ci: CanvasItem, id: String, rect: Rect2, mod := Color.WHITE) -> void:
+	ci.draw_texture_rect_region(tex(id, "poster"), rect, face_rect(id), mod)
 
 
 static func voice(seat: int, key: String) -> AudioStream:
@@ -207,10 +234,12 @@ static func win_video(seat: int) -> VideoStream:
 	return v
 
 
-## 牌桌坐姿(已去背)。對家是正面;左右兩家側身朝向桌子中間。
-static func seat_art(seat: int, lv: int) -> Texture2D:
-	var key := "s%d%d" % [seat, lv]
-	if not _cache.has(key):
-		var p := "res://art/home/%s_seat_%d.webp" % [IDS[seat], lv]
-		_cache[key] = load(p) if ResourceLoader.exists(p) else load("res://art/home/%s_seat_0.webp" % IDS[seat])
-	return _cache[key]
+## 牌桌坐姿(已去背)。對家用正面;左右兩家用側身(右家左右翻轉)。
+static func seat_art(seat: int, _lv := 0) -> Texture2D:
+	return tex(IDS[seat], "front" if seat == 2 else "side")
+
+
+## 坐姿圖上碰到桌緣的點(已考慮右家翻轉)。
+static func contact(seat: int) -> Vector2:
+	var c: Vector2 = CONTACT[IDS[seat]][1 if seat == 2 else 0]
+	return Vector2(1.0 - c.x, c.y) if seat == 1 else c

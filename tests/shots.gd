@@ -52,13 +52,16 @@ func run() -> void:
 		await process_frame
 	await shot("1_menu")
 	var C: GDScript = load("res://scripts/cast.gd")
-	C.affection = {"yijun": 4, "yating": 0, "xiaoqing": 9}
+	C.load_save()
 	main._show_gallery()
 	await process_frame
 	await shot("8_gallery")
-	main._show_outfit(3, 1, main.show_menu, "解鎖新造型")
+	main._show_outfit("axue", main.show_menu)
 	await process_frame
-	await shot("9_unlock")
+	await shot("9_profile")
+	main._show_pick()
+	await process_frame
+	await shot("1b_pick")
 	main.speed = 2
 	main.start_game()
 	var g: RefCounted = main.g
