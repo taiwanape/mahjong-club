@@ -25,10 +25,10 @@ func _init() -> void:
 	Cast.load_save()
 	check(Cast.picks == ["alan", "abo", "axue"] and Cast.affection.abo == 3, "存檔讀回選角與好感度")
 	for id: String in Cast.ROSTER:
-		for kind in ["stand", "side", "front", "poster"]:
+		for kind in ["stand", "lean", "front", "poster"]:
 			check(Cast.tex(id, kind) != null, "素材 %s_%s" % [id, kind])
-		check(Cast.LINES.has(id) and Cast.INFO.has(id) and Cast.CONTACT.has(id), "資料 " + id)
-	check(Cast.contact(1).x == 1.0 - Cast.contact(3).x or Cast.IDS[1] != Cast.IDS[3], "右家翻轉")
+		check(Cast.LINES.has(id) and Cast.INFO.has(id) and Cast.FACE.has(id), "資料 " + id)
+	check(Cast.face(1).x == 1.0 - Cast.face(3).x or Cast.IDS[1] != Cast.IDS[3], "右家翻轉")
 	check(Cast.voice(1, "pon") != null and Cast.win_video(1) == null, "有配音、無勝利影片時略過")
 	if old == "":
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Cast.SAVE))

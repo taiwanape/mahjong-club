@@ -4,7 +4,7 @@ extends RefCounted
 ## 只下載上桌三位的影片,背景依序下載、存到 user://video/ 快取,下載好之前先用靜態坐姿圖。
 
 ## 重新生成影片時加一,讓網頁版丟掉舊快取。
-const VER := 1
+const VER := 2
 const CACHE := "user://video%d/" % VER
 
 static var _ready := {}      # 名稱 -> VideoStream(null 表示沒有這支)

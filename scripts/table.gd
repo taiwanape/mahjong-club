@@ -13,26 +13,33 @@ const AI := preload("res://scripts/ai.gd")
 const Game := preload("res://scripts/game.gd")
 const WINDS := "東南西北"
 const BACKDROP := preload("res://art/tw/room.webp")
+const TABLE_PLATE := "res://art/tw/table.webp"
+## 圖層離鏡頭的距離(越大越後面):背景 250 > 對家 PEOPLE_DEPTH > 桌子 > 左右兩家的參考圖圖層
+const PLATE_DEPTH := 180.0
+const FRONT_DEPTH := 170.0
 const K := 0.34
-const FOV := 40.0
-const EYE := Vector3(0, 4.5, 8.8)
-const AIM := Vector3(0, 0.4, -1.0)
+const FOV := 53.2
+const EYE := Vector3(0.012, 2.727, 6.36)
+const AIM := Vector3(0.137, 0.9, -0.306)
 ## 桌面半寬、牌架到桌心的距離(參考單位)
 const HALF := 3.7
-const RACK := [3.3, 3.1, 3.1, 3.1]
-const RACK_SHIFT := [0.0, 0.5, 0.0, -0.5]
+const RACK := [3.05, 3.1, 3.1, 3.1]
+const RACK_SHIFT := [0.0, 1.1, 0.0, -1.1]
 ## 你的手牌:比例、間距、向後仰的角度
-const HSCALE := 1.12
-const HSTEP := 0.35 * 1.12
+const HSCALE := 1.0
+const HSTEP := 0.35 * 1.0
+const HSTRETCH := 1.18   # 手牌拉高一點(參考圖的牌比較修長)
+const HSHIFT := 0.22     # 手牌整排往右(對齊參考圖)
 ## 你的副露:跟手牌同一排、靠右,比例略小
 const MSCALE := 0.9
-const HTILT := -0.42
+const HTILT := -0.2
 ## 對手:前臂靠在桌緣的位置(參考單位)與畫面高度
 ## 立繪的位置:對家在遠端桌後;左右兩家坐在桌子左右兩側外面,側身朝向桌子中間。
-const SEATS := [Vector3.ZERO, Vector3(HALF + 0.6, 0.2, -0.3), Vector3(0, -0.15, -4.0), Vector3(-HALF - 0.6, 0.2, -0.3)]
-## 全身坐姿立繪的圖高(參考單位,含上下留白)
-const FIG_H := 7.6
-const PLATES := [Rect2(16, 672, 176, 34), Rect2(1090, 430, 174, 34), Rect2(846, 206, 174, 34), Rect2(16, 430, 174, 34)]
+const SEATS := [Vector3.ZERO, Vector3(HALF + 0.2, -0.5, 1.4), Vector3(0, -0.15, -4.0), Vector3(-HALF - 0.2, -0.5, 1.4)]
+## 照定稿參考圖擺人(畫面 1280x720):左右兩家是手腕靠桌框的點 x,y;對家是臉中心;z 是臉高(像素)
+const FACE_AT := [Vector3.ZERO, Vector3(985, 366, 105), Vector3(615, 125, 80), Vector3(295, 366, 105)]
+const PEOPLE_DEPTH := 200.0
+const PLATES := [Rect2(16, 672, 176, 34), Rect2(1096, 430, 174, 34), Rect2(330, 88, 174, 34), Rect2(10, 430, 174, 34)]
 const BUBBLES := [Vector2(640, 470), Vector2(1010, 300), Vector2(640, 170), Vector2(270, 300)]
 const LINES_AT := [Vector2(640, 600), Vector2(930, 215), Vector2(860, 70), Vector2(340, 215)]
 const GOLD := Color("e8c078")
@@ -132,27 +139,21 @@ func _build_world() -> void:
 	fill.light_energy = 0.22
 	world.add_child(fill)
 
-	# 背景:午後客廳(稍微柔焦,讓牌桌和人物跳出來)
+	# 背景:定稿參考圖的老厝客廳(同一個鏡頭角度,人和桌子拿掉)
 	var bm := ShaderMaterial.new()
 	bm.shader = Shader.new()
 	bm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
 uniform sampler2D t : source_color, filter_linear_mipmap;
-void fragment() { vec3 c = textureLod(t, UV, 1.1).rgb; ALBEDO = pow(c, vec3(1.12)) * mix(0.6, 0.42, UV.y); }"
+void fragment() { ALBEDO = textureLod(t, UV, 0.4).rgb; }"
 	bm.set_shader_parameter("t", BACKDROP)
-	_screen_quad(Rect2(-40, -40, 1360, 800), 250, bm)
+	_screen_quad(Rect2(0, 0, 1280, 720), 250, bm)
 
-	# 牌桌:綠呢桌面、木框
-	var felt := _mat(load("res://art/tw/felt.webp"), Color("a3ae9f"), 0.95, Vector3(4, 4, 4))
-	var wood := _mat(load("res://art/tw/wood.webp"), Color("a0603a"), 0.4, Vector3(2.2, 0.6, 1))
-	var dark := _mat(load("res://art/tw/wood.webp"), Color("6e3f24"), 0.5, Vector3(2.2, 0.6, 1))
-	_box(Vector3(HALF * 2, 0.06, HALF * 2), Vector3(0, -0.03, 0), felt)
-	for s in 4:
-		var b := Basis(Vector3.UP, s * PI / 2)
-		var rail := _box(Vector3(HALF * 2 + 0.56, 0.26, 0.28), b * Vector3(0, 0.07, HALF + 0.14), wood)
-		rail.basis = b
-		var apron := _box(Vector3(HALF * 2 + 0.6, 0.7, 0.3), b * Vector3(0, -0.4, HALF + 0.15), dark)
-		apron.basis = b
-	_box(Vector3(HALF * 2 + 0.2, 0.6, HALF * 2 + 0.2), Vector3(0, -0.36, 0), dark)
+	# 牌桌:有定稿參考圖拆出來的桌子圖層就用它(在人物後面那層和前景人物之間);
+	# 沒有的話用 3D 綠呢桌面、木框。牌一律是 3D,疊在最上面。
+	if ResourceLoader.exists(TABLE_PLATE):
+		_screen_quad(Rect2(0, 0, 1280, 720), PLATE_DEPTH, _layer_mat(load(TABLE_PLATE)))
+	else:
+		_build_table()
 
 	# 每張牌底下的柔和影子
 	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
@@ -200,7 +201,7 @@ func _screen_quad(r: Rect2, depth: float, mat: Material) -> MeshInstance3D:
 	return n
 
 
-## 對手:全身坐姿的平面,圖上「手肘/前臂碰到桌緣」那一點(Cast.contact)對齊 SEATS。
+## 對手:坐姿圖的平面,臉的位置與大小(Cast.face)對齊 FACE_AT,照定稿參考圖。
 ## 有 GrokBot 動作影片就播影片(洋紅背景在著色器裡去掉),兩個播放器交叉淡入切換動作;沒有就用靜態圖。
 const VIDEO_ASPECT := 1152.0 / 1744.0
 const PEOPLE_SHADER := "shader_type spatial; render_mode unshaded, cull_disabled, depth_prepass_alpha;
@@ -210,6 +211,11 @@ uniform float blend = 0.0;
 uniform bool keyed = false;
 uniform float lit = 0.84;
 uniform bool flip = false;
+// 只畫前臂那一條(圖上 u >= band.x、band.y <= v <= band.z);band.w = 0 表示整張都畫
+uniform vec4 band = vec4(0.0);
+// 左右兩家全畫面圖層/影片:桌面以下被桌子圖層擋住(tmask 是桌子圖層)
+uniform sampler2D tmask : filter_linear;
+uniform bool use_mask = false;
 vec4 unkey(vec4 c) {
 	if (!keyed) return c;
 	float m = min(c.r, c.b) - c.g;
@@ -221,6 +227,12 @@ vec4 unkey(vec4 c) {
 void fragment() {
 	vec2 uv = vec2(flip ? 1.0 - UV.x : UV.x, UV.y);
 	vec4 c = mix(unkey(texture(t0, uv)), unkey(texture(t1, uv)), blend);
+	if (band.w > 0.0) {
+		c.a *= smoothstep(band.x - 0.03, band.x, uv.x) * smoothstep(band.y - 0.012, band.y, uv.y) * (1.0 - smoothstep(band.z, band.z + 0.012, uv.y));
+	}
+	if (use_mask && UV.y >= 400.0 / 720.0) {
+		c.a *= 1.0 - texture(tmask, UV).a;
+	}
 	ALBEDO = c.rgb * lit;
 	ALPHA = c.a;
 }"
@@ -229,14 +241,23 @@ void fragment() {
 func _build_people() -> void:
 	var sh := Shader.new()
 	sh.code = PEOPLE_SHADER
+	# 第二遍:只有前臂,不做深度測試,蓋在桌框上(手肘靠桌);身體在第一遍被桌框擋住
+	var top := Shader.new()
+	top.code = PEOPLE_SHADER.replace("depth_prepass_alpha", "depth_test_disabled")
 	for s in range(1, 4):
 		var m := ShaderMaterial.new()
 		m.shader = sh
+		if s != 2:
+			m.next_pass = ShaderMaterial.new()
+			m.next_pass.shader = top
+			m.next_pass.render_priority = 1   # 前臂在桌子圖層之後畫
+		if s != 2 and ResourceLoader.exists(TABLE_PLATE):
+			m.set_shader_parameter("tmask", load(TABLE_PLATE))
 		var q := MeshInstance3D.new()
 		q.mesh = QuadMesh.new()
 		q.material_override = m
 		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(q)
+		cam.add_child(q)
 		var players := []
 		for i in 2:
 			var v := VideoStreamPlayer.new()
@@ -246,7 +267,7 @@ func _build_people() -> void:
 			v.finished.connect(_clip_done.bind(s, i))
 			add_child(v)
 			players.append(v)
-		_people.append({"quad": q, "mat": m, "lit": 1.0, "id": "", "players": players, "cur": 0, "blend": 0.0, "key": "", "video": false, "pending": false})
+		_people.append({"quad": q, "mat": m, "lit": 1.0, "id": "", "players": players, "cur": 0, "blend": 0.0, "key": "", "video": false, "pending": false, "aspect": VIDEO_ASPECT, "full": false})
 
 
 func _update_people() -> void:
@@ -262,18 +283,20 @@ func _update_people() -> void:
 			continue
 		p.id = Cast.IDS[s]
 		p.video = video
+		p.full = Cast.layer(s) != null
 		p.key = ""
 		for v: VideoStreamPlayer in p.players:
 			v.stop()
 		var m: ShaderMaterial = p.mat
-		m.set_shader_parameter("flip", s == 1)
+		_param(m, "flip", s == 1 and not p.full)
+		m.set_shader_parameter("use_mask", p.full and s != 2)
 		if not video:
 			var tex: Texture2D = Cast.seat_art(s)
-			m.set_shader_parameter("keyed", false)
-			m.set_shader_parameter("t0", tex)
-			m.set_shader_parameter("blend", 0.0)
+			_param(m, "keyed", false)
+			_param(m, "t0", tex)
+			_param(m, "blend", 0.0)
 			var sz := tex.get_size()
-			(p.quad.mesh as QuadMesh).size = Vector2(FIG_H * sz.x / sz.y, FIG_H) / K
+			p.aspect = sz.x / sz.y
 		else:
 			# 先繼續顯示靜態圖,影片解出第一格後才換過去(避免中間空白一下)
 			p.pending = true
@@ -299,10 +322,10 @@ func perform(s: int, key: String) -> bool:
 	v.loop = key == "idle"
 	v.play()
 	if not p.pending:
-		m.set_shader_parameter("t%d" % nxt, v.get_video_texture())
+		_param(m, "t%d" % nxt, v.get_video_texture())
 		if p.key == "":
 			p.blend = float(nxt)
-			m.set_shader_parameter("blend", p.blend)
+			_param(m, "blend", p.blend)
 	p.cur = nxt
 	p.key = key
 	return true
@@ -323,30 +346,38 @@ func _animate_people(delta: float) -> void:
 			var first: VideoStreamPlayer = p.players[p.cur]
 			if first.is_playing() and first.stream_position > 0.08:
 				p.pending = false
-				p.mat.set_shader_parameter("keyed", true)
-				p.mat.set_shader_parameter("t%d" % p.cur, first.get_video_texture())
+				_param(p.mat, "keyed", true)
+				_param(p.mat, "t%d" % p.cur, first.get_video_texture())
 				p.blend = float(p.cur)
-				p.mat.set_shader_parameter("blend", p.blend)
-				(q.mesh as QuadMesh).size = Vector2(FIG_H * VIDEO_ASPECT, FIG_H) / K
+				_param(p.mat, "blend", p.blend)
+				p.aspect = VIDEO_ASPECT
 		var target := float(p.cur)
 		if p.blend != target and not p.pending:
 			p.blend = move_toward(p.blend, target, delta / 0.22)
-			p.mat.set_shader_parameter("blend", p.blend)
+			_param(p.mat, "blend", p.blend)
 			if p.blend == target:
 				var old: VideoStreamPlayer = p.players[1 - p.cur]
 				old.stop()
-		var base: Vector3 = SEATS[s]
-		var side: bool = Cast.SIDE[s]
-		# 直立的立牌:左右兩家整片朝向鏡頭(圖本身就是側身),對家只稍微轉;
-		# 鏡頭由上往下看會把立牌壓扁,高度補回來。
-		var dir := (cam.global_position * K - base)
-		var yaw := atan2(dir.x, dir.z) * (1.0 if side else 0.35)
-		var squash := 1.0 / maxf(0.75, cos(atan2(dir.y, Vector2(dir.x, dir.z).length())))
-		var basis := Basis(Vector3.UP, yaw).scaled(Vector3(1, squash, 1))
-		var sz: Vector2 = (q.mesh as QuadMesh).size * K
-		var c := Cast.contact(s)
-		var center := base + basis * Vector3((0.5 - c.x) * sz.x, (c.y - 0.5) * sz.y, 0)
-		q.transform = Transform3D(basis, center / K)
+		# 有參考圖圖層就整張疊回去;沒有的話用坐姿圖,照參考圖對齊 FACE_AT:
+		# 人畫在桌子後面(桌框擋住下半身,手不會穿過牌),左右兩家的前臂另外蓋在桌框上(next_pass)。
+		var r := Rect2(0, 0, 1280, 720)
+		var depth := PEOPLE_DEPTH
+		if p.full:
+			# 參考圖拆出來的全畫面圖層:原封不動疊回去;左右兩家在桌子圖層前面
+			if s != 2:
+				depth = FRONT_DEPTH
+				(p.mat.next_pass as ShaderMaterial).set_shader_parameter("band", Vector4(2, 0, 0, 1))
+		else:
+			var f := Cast.face(s)
+			var want: Vector3 = FACE_AT[s]
+			var h: float = want.z / f.z
+			r = Rect2(want.x - f.x * h * p.aspect, want.y - f.y * h, h * p.aspect, h)
+			if s != 2:
+				var raw: Vector3 = Cast.FACE[Cast.IDS[s]][0]
+				(p.mat.next_pass as ShaderMaterial).set_shader_parameter("band", Vector4(raw.x - 0.12, raw.y - 0.05, raw.y + 0.035, 1.0))
+		var k := 2 * depth * tan(deg_to_rad(FOV / 2)) / 720.0
+		var c := r.get_center() - Vector2(640, 360)
+		q.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(r.size.x * k, r.size.y * k, 1)), Vector3(c.x * k, -c.y * k, -depth))
 
 
 ## 出牌動作;回傳牌離手的秒數。
@@ -395,7 +426,7 @@ func _layout() -> Dictionary:
 		var shift: float = RACK_SHIFT[s]
 		var fs := 0.62
 		for i in p.flowers.size():
-			var fpos := Vector3(-2.5 + i * 0.2, _lay(fs), 2.3) if s == 0 else Vector3(0.95 + i * 0.225, _lay(fs), d - 0.42)
+			var fpos := Vector3(1.15 + i * 0.2, _lay(fs), 1.9) if s == 0 else Vector3(0.95 + i * 0.225, _lay(fs), d - 0.42)
 			out["f%d_%d" % [s, i]] = [p.flowers[i], _at(s, fpos, _flat(), fs), 0]
 		var ms := 0.83 if s == 0 else 0.75
 		var mw := ms * K * 1.02
@@ -427,8 +458,8 @@ func _layout() -> Dictionary:
 					mark = 2
 				elif interactive and h[i] == suggested:
 					mark = 1
-				var pos := Vector3(x, Tile.H * K * HSCALE / 2 * cos(HTILT) + 0.01, d) + tilt.y * up
-				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, pos, tilt, HSCALE), mark]
+				var pos := Vector3(x + HSHIFT, Tile.H * K * HSCALE * HSTRETCH / 2 * cos(HTILT) + 0.01, d) + tilt.y * up
+				out["h0_%d_%d" % [h[i], seen[h[i]]]] = [h[i], _at(0, pos, tilt * Basis.from_scale(Vector3(1, HSTRETCH, 1)), HSCALE), mark]
 				x += step
 			x = -total / 2 + span + 0.14 + mstep / 2
 			var back := tilt * Basis(Vector3.UP, PI)
@@ -439,15 +470,15 @@ func _layout() -> Dictionary:
 					var basis := tilt
 					if m.type == "akong" and (i == 0 or i == 3) and g.phase != Game.END:
 						basis = back
-					var pos := Vector3(x, Tile.H * K * MSCALE / 2 * cos(HTILT) + 0.01, d + 0.04)
+					var pos := Vector3(x + HSHIFT, Tile.H * K * MSCALE / 2 * cos(HTILT) + 0.01, d + 0.04)
 					out["m0_%d_%d" % [mi, i]] = [k, _at(0, pos, basis, MSCALE), 0]
 					x += mstep
 				x += 0.08
 			continue
 		else:
 			var reveal := g.phase == Game.END
-			var hs := 0.86
-			var step := 0.299
+			var hs := 0.74 if s != 2 else 0.86
+			var step := 0.257 if s != 2 else 0.299
 			x = -(n * step + melds_w) / 2 + step / 2 + shift
 			for i in n:
 				if not reveal and i == n - 1 and n % 3 == 2:
@@ -633,7 +664,7 @@ func _process(delta: float) -> void:
 			var active: bool = g.phase != Game.END and g.current == s and g.phase != Game.CLAIM
 			var p: Dictionary = _people[s - 1]
 			p.lit = lerpf(p.lit, 0.9 if active or lines.has(s) else 0.8, 1.0 - exp(-delta * 6))
-			p.mat.set_shader_parameter("lit", p.lit)
+			_param(p.mat, "lit", p.lit)
 		if _marker.visible:
 			_marker.position = _marker.get_meta("at", Vector3.ZERO) + Vector3(0, 0.42 / K + sin(_time * 5) * 0.14, 0)
 
@@ -766,7 +797,7 @@ func _draw_hints() -> void:
 func _draw_line(s: int) -> void:
 	var t: String = lines[s][0]
 	var a := minf(1.0, lines[s][1] * 3)
-	var w := (94.0 if s > 0 else 36.0) + t.length() * 17
+	var w := 36.0 + t.length() * 17
 	var at: Vector2 = LINES_AT[s]
 	var r := Rect2(at - Vector2(w / 2, 20), Vector2(w, 40))
 	r.position.x = clampf(r.position.x, 48, 1268 - w)
@@ -776,11 +807,6 @@ func _draw_line(s: int) -> void:
 	sb.shadow_size = 8
 	draw_style_box(sb, r)
 	var tx := r.position.x
-	if s > 0:
-		var fr := Rect2(r.position + Vector2(-34, -30), Vector2(92, 92))
-		draw_style_box(Art.box(Color("e2b660", a), 10), fr.grow(3))
-		Cast.draw_mood(self, s, lines[s][3], fr, Color(1, 1, 1, a))
-		tx += 58
 	draw_string(Art.ui_font(), Vector2(tx, at.y + 6), t, HORIZONTAL_ALIGNMENT_CENTER, r.end.x - tx, 16, Color(0.22, 0.12, 0.2, a))
 
 
@@ -798,3 +824,36 @@ func _draw_bubble(s: int) -> void:
 		draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, e[0], Color(c, e[1] * a))
 	draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 12, Color(c.darkened(0.72), a))
 	draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c.lightened(0.55), a))
+
+
+## 人物材質的參數(有前臂那一遍的話一起設)。
+func _param(m: ShaderMaterial, name: String, value: Variant) -> void:
+	m.set_shader_parameter(name, value)
+	if m.next_pass:
+		(m.next_pass as ShaderMaterial).set_shader_parameter(name, value)
+
+
+## 3D 牌桌(沒有參考圖桌子圖層時用):綠呢桌面、木框。
+func _build_table() -> void:
+	var felt := _mat(load("res://art/tw/felt.webp"), Color("e0adf5"), 0.95, Vector3(4, 4, 4))
+	var wood := _mat(load("res://art/tw/wood.webp"), Color("8a5440"), 0.4, Vector3(2.2, 0.6, 1))
+	var dark := _mat(load("res://art/tw/wood.webp"), Color("6e3f24"), 0.5, Vector3(2.2, 0.6, 1))
+	_box(Vector3(HALF * 2, 0.06, HALF * 2), Vector3(0, -0.03, 0), felt)
+	for s in 4:
+		var b := Basis(Vector3.UP, s * PI / 2)
+		var rail := _box(Vector3(HALF * 2 + 0.56, 0.26, 0.28), b * Vector3(0, 0.07, HALF + 0.14), wood)
+		rail.basis = b
+		var apron := _box(Vector3(HALF * 2 + 0.6, 0.7, 0.3), b * Vector3(0, -0.4, HALF + 0.15), dark)
+		apron.basis = b
+	_box(Vector3(HALF * 2 + 0.2, 0.6, HALF * 2 + 0.2), Vector3(0, -0.36, 0), dark)
+
+
+## 已去背的全畫面圖層(參考圖拆出來的桌子)。
+func _layer_mat(tex: Texture2D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
+uniform sampler2D t : source_color, filter_linear_mipmap;
+void fragment() { vec4 c = texture(t, UV); ALBEDO = c.rgb; ALPHA = c.a; }"
+	m.set_shader_parameter("t", tex)
+	return m

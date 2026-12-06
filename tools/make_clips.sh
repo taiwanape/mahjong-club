@@ -10,6 +10,6 @@ for f in "$SRC"/*_*_*.mp4; do
 	n=$(basename "$f" .mp4)
 	out="docs/video/$n.ogv"
 	[ -f "$out" ] && [ "$out" -nt "$f" ] && continue
-	"$FFMPEG" -hide_banner -loglevel error -y -i "$f" -map 0:v:0 -an -vf "scale=640:-2:flags=lanczos,fps=24" -c:v libtheora -q:v 5 "$out"
+	"$FFMPEG" -hide_banner -loglevel error -y -i "$f" -map 0:v:0 -an -vf "scale=${WIDTH:-640}:-2:flags=lanczos,fps=24" -c:v libtheora -q:v 5 "$out"
 	echo "$out $(du -k "$out" | cut -f1)KB"
 done

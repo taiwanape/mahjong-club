@@ -20,13 +20,13 @@ const INFO := {
 	"alan": {"name": "阿嵐", "title": "滑雪教練", "outfit": "貼身滑雪排汗衣"},
 	"abo": {"name": "阿伯", "title": "巷口的老牌友", "outfit": "吊嘎配藍白拖"},
 }
-## 坐姿圖上「手肘/前臂碰到桌緣」的點(圖寬、圖高的比例)
-const CONTACT := {
-	"aling": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
-	"xiaoqing": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
-	"axue": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
-	"alan": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
-	"abo": [Vector2(0.62, 0.5), Vector2(0.5, 0.5)],
+## 牌桌圖的對齊點(圖寬、圖高的比例)和臉高(圖高的比例):[靠桌側身 lean:手腕靠在桌框的點, 正面 front:臉的中心]
+const FACE := {
+	"aling": [Vector3(0.60, 0.625, 0.165), Vector3(0.5, 0.155, 0.10)],
+	"xiaoqing": [Vector3(0.60, 0.537, 0.15), Vector3(0.5, 0.165, 0.10)],
+	"axue": [Vector3(0.725, 0.558, 0.167), Vector3(0.5, 0.165, 0.10)],
+	"alan": [Vector3(0.725, 0.525, 0.17), Vector3(0.5, 0.155, 0.095)],
+	"abo": [Vector3(0.625, 0.575, 0.2), Vector3(0.5, 0.134, 0.12)],
 }
 const THRESHOLDS := [0]
 const SAVE := "user://tw_save.json"
@@ -252,15 +252,24 @@ static func clip_name(seat: int, key: String) -> String:
 
 
 static func seat_view(seat: int) -> String:
-	return "front" if seat == 2 else "side"
+	if layer(seat):
+		return "seat%d" % seat
+	return "front" if seat == 2 else "lean"
+
+
+## 定稿參考圖拆出來、這位角色坐這個位置的全畫面圖層(1280x720 對齊);沒有就 null。
+static func layer(seat: int) -> Texture2D:
+	var path := "res://art/tw/layer_%s_%d.webp" % [IDS[seat], seat]
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 ## 牌桌坐姿(已去背)。對家用正面;左右兩家用側身(右家左右翻轉)。
 static func seat_art(seat: int, _lv := 0) -> Texture2D:
-	return tex(IDS[seat], "front" if seat == 2 else "side")
+	var l := layer(seat)
+	return l if l else tex(IDS[seat], seat_view(seat))
 
 
-## 坐姿圖上碰到桌緣的點(已考慮右家翻轉)。
-static func contact(seat: int) -> Vector2:
-	var c: Vector2 = CONTACT[IDS[seat]][1 if seat == 2 else 0]
-	return Vector2(1.0 - c.x, c.y) if seat == 1 else c
+## 牌桌圖上臉的位置與大小(已考慮右家翻轉)。
+static func face(seat: int) -> Vector3:
+	var f: Vector3 = FACE[IDS[seat]][1 if seat == 2 else 0]
+	return Vector3(1.0 - f.x, f.y, f.z) if seat == 1 else f
