@@ -56,7 +56,7 @@ func run() -> void:
 	main._show_gallery()
 	await process_frame
 	await shot("8_gallery")
-	main._show_outfit("axue", main.show_menu)
+	main._show_outfit("tutu", main.show_menu)
 	await process_frame
 	await shot("9_profile")
 	main._show_pick()

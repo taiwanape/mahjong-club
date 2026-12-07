@@ -139,7 +139,7 @@ func _build_world() -> void:
 	fill.light_energy = 0.22
 	world.add_child(fill)
 
-	# 背景:定稿參考圖的老厝客廳(同一個鏡頭角度,人和桌子拿掉)
+	# 背景:定稿參考圖的柑仔店後間(同一個鏡頭角度,人和桌子拿掉)
 	var bm := ShaderMaterial.new()
 	bm.shader = Shader.new()
 	bm.shader.code = "shader_type spatial; render_mode unshaded, cull_disabled;
@@ -760,8 +760,8 @@ func _draw_header() -> void:
 	draw_string(Art.tile_font(), Vector2(16, 44), "雀", HORIZONTAL_ALIGNMENT_CENTER, 40, 24, Art.UI_GOLD)
 	draw_string_outline(Art.tile_font(), Vector2(66, 36), "夜雀麻將", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.55))
 	draw_string(Art.tile_font(), Vector2(66, 36), "夜雀麻將", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Art.UI_PAPER)
-	draw_string_outline(f, Vector2(67, 54), "老厝客廳 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
-	draw_string(f, Vector2(67, 54), "老厝客廳 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_DIM)
+	draw_string_outline(f, Vector2(67, 54), "柑仔店 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.55))
+	draw_string(f, Vector2(67, 54), "柑仔店 · 台灣十六張", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Art.UI_DIM)
 	var t := "%s%s局 · 餘 %d 張" % [WINDS[g.round_wind % 4], "一二三四"[(g.dealer - g.first_dealer + 4) % 4], g.tiles_left()]
 	if g.streak > 0:
 		t += " · 連莊 %d" % g.streak

@@ -11,7 +11,7 @@ const Cover := preload("res://scripts/cover.gd")
 const ActionButton := preload("res://scripts/action_button.gd")
 const Cast := preload("res://scripts/cast.gd")
 const Stage := preload("res://scripts/stage.gd")
-static var age_ok := false
+static var age_ok := true  # 動物卡通版老少咸宜,不再擋年齡(要恢復改回 false)
 const Scorer := preload("res://scripts/scorer.gd")
 const SPEEDS := [1.0, 0.6, 0.22]
 
