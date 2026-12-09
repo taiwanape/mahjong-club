@@ -36,7 +36,7 @@ func _pack(src: String, out: String, scale: float, key := true) -> void:
 
 func _init() -> void:
 	var src: String = OS.get_cmdline_user_args()[0]
-	for id in ["huayi", "ahu", "awang", "tutu", "guibo"]:
+	for id in ["yalin", "hongjie", "xiaotao", "azhe", "laok"]:
 		for kind in ["stand", "lean", "front"]:
 			_pack("%s/%s/%s_%s.png" % [src, id, id, kind], "%s_%s.webp" % [id, kind], 0.72)
 		_pack("%s/%s/%s_poster.png" % [src, id, id], "%s_poster.webp" % id, 0.6)
@@ -47,12 +47,12 @@ func _init() -> void:
 	# 定稿參考圖(1536x864)拆出來的全畫面圖層 → 1280x720
 	_pack(src + "/layers/table.png", "table.webp", 1280.0 / 1536.0)
 	# 每位角色坐每個位置一張:layers/layer_<角色>_<座位>.png(座位 1 右家、2 對家、3 左家)
-	for id in ["huayi", "ahu", "awang", "tutu", "guibo"]:
+	for id in ["yalin", "hongjie", "xiaotao", "azhe", "laok"]:
 		for seat in [1, 2, 3]:
 			_pack("%s/layers/layer_%s_%d.png" % [src, id, seat], "layer_%s_%d.webp" % [id, seat], 1280.0 / 1536.0)
 	# 左右兩家在桌子圖層前面:手臂以下、落在桌面上的部分挖掉(下半身在桌子底下)
 	var table := Image.load_from_file("res://art/tw/table.webp")
-	for id in ["huayi", "ahu", "awang", "tutu", "guibo"]:
+	for id in ["yalin", "hongjie", "xiaotao", "azhe", "laok"]:
 		for seat in [1, 3]:
 			_mask_side(table, "layer_%s_%d.webp" % [id, seat])
 	quit()

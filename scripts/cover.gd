@@ -1,5 +1,5 @@
 extends Control
-## 主選單封面:柑仔店後間、三位角色的半身像、輕微視差與窗光裡的浮塵。
+## 主選單封面:深夜麻將館、三位角色的半身像、輕微視差與窗光裡的浮塵。
 
 const Art := preload("res://scripts/tile_art.gd")
 const Cast := preload("res://scripts/cast.gd")
@@ -50,4 +50,4 @@ func _draw() -> void:
 	draw_string(f, Vector2(x + 126, 112), "雀", HORIZONTAL_ALIGNMENT_CENTER, 80, 54, Art.UI_GOLD)
 	draw_string_outline(f, Vector2(x, 222), "夜雀麻將", HORIZONTAL_ALIGNMENT_CENTER, 332, 78, 12, Color("fff4e2"))
 	draw_string(f, Vector2(x, 222), "夜雀麻將", HORIZONTAL_ALIGNMENT_CENTER, 332, 78, Color("1b3a2b"))
-	draw_string(Art.ui_font(), Vector2(x, 266), "柑 仔 店  ·  台 灣 十 六 張", HORIZONTAL_ALIGNMENT_CENTER, 332, 20, Color("8a5a3a"))
+	draw_string(Art.ui_font(), Vector2(x, 266), "深 夜 麻 將 館  ·  台 灣 十 六 張", HORIZONTAL_ALIGNMENT_CENTER, 332, 20, Color("5e3a20"))
