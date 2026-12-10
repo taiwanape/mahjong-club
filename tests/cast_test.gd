@@ -13,17 +13,17 @@ func _init() -> void:
 	Cast._loaded = false
 	Cast.load_save()
 	check(Cast.affection.size() == Cast.ROSTER.size(), "每位角色都有好感度")
-	Cast.choose(["xiaotao", "laok", "azhe"])
-	check(Cast.IDS == ["", "xiaotao", "laok", "azhe"] and Cast.NAMES == ["你", "小桃", "老K", "阿哲"], "選角後座位與名字")
+	Cast.choose(["ahu", "lizhang", "azhen"])
+	check(Cast.IDS == ["", "ahu", "lizhang", "azhen"] and Cast.NAMES == ["你", "虎師", "里長伯", "阿珍"], "選角後座位與名字")
 	for id: String in Cast.ROSTER:
 		Cast.affection[id] = 0
-	check(Cast.player_won(-1) == [] and Cast.affection.xiaotao == 1 and Cast.affection.hongjie == 0, "自摸三位各 +1")
+	check(Cast.player_won(-1) == [] and Cast.affection.ahu == 1 and Cast.affection.aming == 0, "自摸三位各 +1")
 	Cast.player_won(2)
-	check(Cast.affection.laok == 3, "放槍者 +2")
+	check(Cast.affection.lizhang == 3, "放槍者 +2")
 	Cast.choose(Cast.DEFAULT)
 	Cast._loaded = false
 	Cast.load_save()
-	check(Cast.picks == ["xiaotao", "laok", "azhe"] and Cast.affection.laok == 3, "存檔讀回選角與好感度")
+	check(Cast.picks == ["ahu", "lizhang", "azhen"] and Cast.affection.lizhang == 3, "存檔讀回選角與好感度")
 	for id: String in Cast.ROSTER:
 		for kind in ["stand", "poster"]:
 			check(Cast.tex(id, kind) != null, "素材 %s_%s" % [id, kind])
